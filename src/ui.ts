@@ -72,41 +72,41 @@ export function playAccordionAnimation(
 
     const keyframes = isOpening
         ? [
-              {
-                  opacity: 0,
-                  maxHeight: "0px",
-                  marginTop: "0px",
-                  marginBottom: "0px",
-                  paddingTop: "0px",
-                  paddingBottom: "0px"
-              },
-              {
-                  opacity: 1,
-                  maxHeight: content.scrollHeight + "px",
-                  marginTop: adjustedMarginTop,
-                  marginBottom: marginBottom,
-                  paddingTop: paddingTop,
-                  paddingBottom: paddingBottom
-              }
-          ]
+            {
+                opacity: 0,
+                maxHeight: "0px",
+                marginTop: "0px",
+                marginBottom: "0px",
+                paddingTop: "0px",
+                paddingBottom: "0px"
+            },
+            {
+                opacity: 1,
+                maxHeight: content.scrollHeight + "px",
+                marginTop: adjustedMarginTop,
+                marginBottom: marginBottom,
+                paddingTop: paddingTop,
+                paddingBottom: paddingBottom
+            }
+        ]
         : [
-              {
-                  opacity: 1,
-                  maxHeight: content.scrollHeight + "px",
-                  marginTop: adjustedMarginTop,
-                  marginBottom: marginBottom,
-                  paddingTop: paddingTop,
-                  paddingBottom: paddingBottom
-              },
-              {
-                  opacity: 0,
-                  maxHeight: "0px",
-                  marginTop: "0px",
-                  marginBottom: "0px",
-                  paddingTop: "0px",
-                  paddingBottom: "0px"
-              }
-          ];
+            {
+                opacity: 1,
+                maxHeight: content.scrollHeight + "px",
+                marginTop: adjustedMarginTop,
+                marginBottom: marginBottom,
+                paddingTop: paddingTop,
+                paddingBottom: paddingBottom
+            },
+            {
+                opacity: 0,
+                maxHeight: "0px",
+                marginTop: "0px",
+                marginBottom: "0px",
+                paddingTop: "0px",
+                paddingBottom: "0px"
+            }
+        ];
 
     const animation = content.animate(keyframes, { duration: 700, easing: "ease-out" });
 

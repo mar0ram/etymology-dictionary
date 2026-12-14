@@ -32,12 +32,30 @@ const sharedAudioPlayer = new Audio();
 sharedAudioPlayer.preload = "none";
 let activePlayingBtn: HTMLElement | null = null;
 
+type AudioPlaybackListener = (isPlaying: boolean, btn: HTMLElement | null) => void;
+const audioPlaybackListeners = new Set<AudioPlaybackListener>();
+
+function notifyAudioPlaybackChange(isPlaying: boolean, btn: HTMLElement | null): void {
+    audioPlaybackListeners.forEach(listener => {
+        listener(isPlaying, btn);
+    });
+}
+
+export function onAudioPlaybackChange(listener: AudioPlaybackListener): () => void {
+    audioPlaybackListeners.add(listener);
+    return () => {
+        audioPlaybackListeners.delete(listener);
+    };
+}
+
 export function stopSharedAudio(): void {
     sharedAudioPlayer.pause();
     if (activePlayingBtn) {
+        const prevBtn = activePlayingBtn;
         activePlayingBtn.dataset.playing = "false";
         activePlayingBtn.style.opacity = "1";
         activePlayingBtn = null;
+        notifyAudioPlaybackChange(false, prevBtn);
     }
 }
 
@@ -195,6 +213,7 @@ export async function fetchAndSetAudio(
                     activePlayingBtn = btn;
                     btn.dataset.playing = "true";
                     btn.style.opacity = "0.5";
+                    notifyAudioPlaybackChange(true, btn);
 
                     sharedAudioPlayer.pause();
                     sharedAudioPlayer.src = audioUrl;
@@ -205,6 +224,7 @@ export async function fetchAndSetAudio(
                         btn.style.opacity = "1";
                         if (activePlayingBtn === btn) {
                             activePlayingBtn = null;
+                            notifyAudioPlaybackChange(false, btn);
                         }
                     };
 

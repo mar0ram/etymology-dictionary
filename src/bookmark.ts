@@ -1,5 +1,6 @@
 import { DictionaryData, DictionaryEntry, RecentSearchItem } from "./types.js";
 import { createFormatter } from "./formatter.js";
+import { onAudioPlaybackChange } from "./audio.js";
 
 export interface BookmarkItem {
     searchValue: string;
@@ -85,10 +86,15 @@ let currentDockEntry: DictionaryEntry | null = null;
 let currentDockIsNumber = false;
 let dockEl: HTMLElement | null = null;
 let dockStarBtn: HTMLButtonElement | null = null;
+let dockPronBtn: HTMLButtonElement | null = null;
 let closeLiquidSearchImmediate: (() => void) | null = null;
 let collapseLiquidDockImmediate: (() => void) | null = null;
+let isStarFireworkAnimating = false;
+let cleanupStarFirework: (() => void) | null = null;
+let unsubscribeAudioPlayback: (() => void) | null = null;
 
 function updateDockStarState(): void {
+    if (isStarFireworkAnimating) return;
     if (!dockStarBtn || !currentDockEntry || !currentDockEntry.word) return;
     const word = String(currentDockEntry.word).trim();
     const numStr =
@@ -103,6 +109,7 @@ function updateDockStarState(): void {
     if (iconEl) {
         iconEl.className = active ? "fa-solid fa-star" : "fa-regular fa-star";
         iconEl.style.color = active ? "#fbbf24" : "#ffffff";
+        iconEl.style.opacity = "";
         iconEl.style.filter = active
             ? "drop-shadow(0 1px 2px rgba(15, 23, 42, 0.95)) drop-shadow(0 0 6px rgba(251, 191, 36, 0.65))"
             : "";
@@ -133,6 +140,13 @@ export function setBottomDockContext(
     currentDockIsNumber = isNumberSearch;
 
     if (!dockEl) return;
+
+    if (cleanupStarFirework) {
+        cleanupStarFirework();
+    }
+    if (dockPronBtn) {
+        dockPronBtn.classList.remove("is-playing-audio");
+    }
 
     if (!item || !item.word) {
         if (closeLiquidSearchImmediate) {
@@ -902,6 +916,162 @@ export function initBookmarkSystem(
                     0 0 6px rgba(15, 23, 42, 0.75);
                 white-space: nowrap;
             }
+            /* 登録ボタンの☆点灯ポップ・上昇回転＆花火パーティクル */
+            .liquid-glass-btn.is-star-lit i {
+                animation: liquidStarLitPop 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            @keyframes liquidStarLitPop {
+                0% {
+                    transform: scale(0.6);
+                    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.95));
+                }
+                55% {
+                    transform: scale(1.28);
+                    filter: drop-shadow(0 0 14px rgba(253, 230, 138, 1));
+                }
+                100% {
+                    transform: scale(1);
+                }
+            }
+            .liquid-star-flight {
+                position: fixed;
+                left: 0;
+                top: 0;
+                z-index: 980;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                pointer-events: none;
+                transform-style: preserve-3d;
+                will-change: transform, opacity, filter;
+            }
+            .liquid-star-flight i {
+                color: #fbbf24;
+                line-height: 1;
+                filter:
+                    drop-shadow(0 1px 2px rgba(15, 23, 42, 0.9))
+                    drop-shadow(0 0 8px rgba(251, 191, 36, 0.85));
+            }
+            .liquid-star-spark {
+                position: fixed;
+                left: 0;
+                top: 0;
+                z-index: 980;
+                border-radius: 9999px;
+                pointer-events: none;
+                will-change: transform, opacity;
+            }
+            .liquid-star-flash {
+                position: fixed;
+                left: 0;
+                top: 0;
+                z-index: 979;
+                width: 14px;
+                height: 14px;
+                border-radius: 9999px;
+                pointer-events: none;
+                background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(251, 191, 36, 0.72) 45%, rgba(251, 191, 36, 0) 75%);
+                will-change: transform, opacity;
+            }
+            /* 発音ボタン（案2：ライブ・イコライザー変形） */
+            .liquid-pron-icon-wrap {
+                position: relative;
+                z-index: 1;
+                width: 24px;
+                height: 16px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .liquid-glass-btn.is-pron-btn .liquid-pron-icon-wrap i {
+                transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, color 0.2s ease;
+            }
+            .liquid-eq-bars {
+                position: absolute;
+                inset: 0;
+                display: inline-flex;
+                align-items: flex-end;
+                justify-content: center;
+                gap: 2.5px;
+                opacity: 0;
+                transform: scale(0.45);
+                pointer-events: none;
+                transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+            }
+            .liquid-eq-bar {
+                width: 2.5px;
+                height: 100%;
+                border-radius: 9999px;
+                transform-origin: bottom center;
+                transform: scaleY(0.25);
+                background: linear-gradient(180deg, #ffffff 0%, #7dd3fc 48%, #00b4cc 100%);
+                box-shadow: 0 0 6px rgba(56, 189, 248, 0.85);
+            }
+            .liquid-glass-btn.is-pron-btn.is-playing-audio {
+                border-color: rgba(56, 189, 248, 0.85);
+                background:
+                    radial-gradient(100% 120% at 50% 0%, rgba(56, 189, 248, 0.36) 0%, rgba(15, 23, 42, 0.22) 65%, rgba(0, 180, 204, 0.28) 100%),
+                    rgba(15, 23, 42, 0.28);
+                box-shadow:
+                    0 6px 16px rgba(0, 180, 204, 0.32),
+                    0 0 0 1px rgba(56, 189, 248, 0.35),
+                    inset 0 1.5px 2px rgba(255, 255, 255, 0.9),
+                    inset 0 -1.5px 3px rgba(56, 189, 248, 0.45);
+            }
+            .liquid-glass-btn.is-pron-btn.is-playing-audio .liquid-pron-icon-wrap i {
+                opacity: 0;
+                transform: scale(0.35);
+            }
+            .liquid-glass-btn.is-pron-btn.is-playing-audio .liquid-eq-bars {
+                opacity: 1;
+                transform: scale(1);
+            }
+            .liquid-glass-btn.is-pron-btn.is-playing-audio .liquid-btn-label {
+                color: #bae6fd;
+                text-shadow:
+                    0 0 2px rgba(15, 23, 42, 0.98),
+                    0 0 8px rgba(56, 189, 248, 0.78);
+            }
+            .liquid-glass-btn.is-pron-btn.is-playing-audio .liquid-eq-bar:nth-child(1) {
+                animation: liquidEqBar1 0.56s ease-in-out infinite alternate;
+            }
+            .liquid-glass-btn.is-pron-btn.is-playing-audio .liquid-eq-bar:nth-child(2) {
+                animation: liquidEqBar2 0.44s ease-in-out 0.08s infinite alternate;
+            }
+            .liquid-glass-btn.is-pron-btn.is-playing-audio .liquid-eq-bar:nth-child(3) {
+                animation: liquidEqBar3 0.52s ease-in-out 0.16s infinite alternate;
+            }
+            .liquid-glass-btn.is-pron-btn.is-playing-audio .liquid-eq-bar:nth-child(4) {
+                animation: liquidEqBar4 0.46s ease-in-out 0.04s infinite alternate;
+            }
+            .liquid-glass-btn.is-pron-btn.is-playing-audio .liquid-eq-bar:nth-child(5) {
+                animation: liquidEqBar5 0.58s ease-in-out 0.12s infinite alternate;
+            }
+            @keyframes liquidEqBar1 {
+                0% { transform: scaleY(0.24); }
+                45% { transform: scaleY(0.82); }
+                100% { transform: scaleY(0.42); }
+            }
+            @keyframes liquidEqBar2 {
+                0% { transform: scaleY(0.48); }
+                50% { transform: scaleY(1); }
+                100% { transform: scaleY(0.32); }
+            }
+            @keyframes liquidEqBar3 {
+                0% { transform: scaleY(0.3); }
+                40% { transform: scaleY(0.95); }
+                100% { transform: scaleY(0.55); }
+            }
+            @keyframes liquidEqBar4 {
+                0% { transform: scaleY(0.55); }
+                55% { transform: scaleY(0.92); }
+                100% { transform: scaleY(0.26); }
+            }
+            @keyframes liquidEqBar5 {
+                0% { transform: scaleY(0.22); }
+                50% { transform: scaleY(0.76); }
+                100% { transform: scaleY(0.38); }
+            }
             /* 虫眼鏡から飛び出す・吸い込まれる Liquid Glass 検索パネル */
             .liquid-search-popup {
                 position: fixed;
@@ -1116,6 +1286,16 @@ export function initBookmarkSystem(
                 }
                 .liquid-glass-btn .liquid-btn-label {
                     font-size: 10px;
+                }
+                .liquid-pron-icon-wrap {
+                    width: 22px;
+                    height: 14px;
+                }
+                .liquid-eq-bars {
+                    gap: 2px;
+                }
+                .liquid-eq-bar {
+                    width: 2px;
                 }
                 .liquid-search-popup {
                     bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + 68px);
@@ -1449,12 +1629,246 @@ export function initBookmarkSystem(
 
     // 2. 星アイコン + 登録
     dockStarBtn = createDockButton("fa-regular fa-star", "登録");
+    let starFireworkNodes: HTMLElement[] = [];
+    let starFireworkTimers: ReturnType<typeof setTimeout>[] = [];
+    let starFireworkAnims: Animation[] = [];
+
+    cleanupStarFirework = (): void => {
+        starFireworkTimers.forEach(t => clearTimeout(t));
+        starFireworkTimers = [];
+        starFireworkAnims.forEach(a => a.cancel());
+        starFireworkAnims = [];
+        starFireworkNodes.forEach(n => n.remove());
+        starFireworkNodes = [];
+        isStarFireworkAnimating = false;
+        if (dockStarBtn) {
+            dockStarBtn.classList.remove("is-star-lit");
+            const iconEl = dockStarBtn.querySelector<HTMLElement>("i");
+            if (iconEl) {
+                iconEl.style.opacity = "";
+            }
+        }
+    };
+
+    const playDockStarFirework = (onComplete: () => void): void => {
+        if (!dockStarBtn || !dockEl || typeof dockStarBtn.animate !== "function") {
+            onComplete();
+            return;
+        }
+        if (cleanupStarFirework) {
+            cleanupStarFirework();
+        }
+
+        const iconEl = dockStarBtn.querySelector<HTMLElement>("i");
+        if (!iconEl) {
+            onComplete();
+            return;
+        }
+
+        isStarFireworkAnimating = true;
+
+        const iconRect = iconEl.getBoundingClientRect();
+        const dockRect = dockEl.getBoundingClientRect();
+        const startX = iconRect.left + iconRect.width / 2;
+        const startY = iconRect.top + iconRect.height / 2;
+        const iconHeight = iconRect.height || (window.innerWidth <= 480 ? 14 : 16);
+        const starFontSize = Math.round(iconHeight * 1.15);
+        const targetY = Math.max(starFontSize, dockRect.top - starFontSize * 0.75);
+        const liftDy = targetY - startY;
+
+        iconEl.style.opacity = "0";
+
+        const flightEl = document.createElement("div");
+        flightEl.className = "liquid-star-flight";
+        flightEl.style.left = `${startX}px`;
+        flightEl.style.top = `${startY}px`;
+
+        const flightIcon = document.createElement("i");
+        flightIcon.className = "fa-solid fa-star";
+        flightIcon.style.fontSize = `${starFontSize}px`;
+        flightEl.appendChild(flightIcon);
+        document.body.appendChild(flightEl);
+        starFireworkNodes.push(flightEl);
+
+        const riseAnim = flightEl.animate(
+            [
+                {
+                    transform: "translate3d(-50%, -50%, 0) scale(1)",
+                    opacity: 1
+                },
+                {
+                    transform: `translate3d(-50%, calc(-50% + ${liftDy}px), 0) scale(1.25)`,
+                    opacity: 1
+                }
+            ],
+            {
+                duration: 320,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                fill: "forwards"
+            }
+        );
+        starFireworkAnims.push(riseAnim);
+
+        riseAnim.onfinish = () => {
+            if (!isStarFireworkAnimating) return;
+
+            const spinAnim = flightEl.animate(
+                [
+                    {
+                        transform: `perspective(360px) translate3d(-50%, calc(-50% + ${liftDy}px), 0) rotateY(0deg) scale(1.25)`,
+                        filter: "brightness(1)"
+                    },
+                    {
+                        transform: `perspective(360px) translate3d(-50%, calc(-50% + ${liftDy}px), 0) rotateY(180deg) scale(1.32)`,
+                        filter: "brightness(1.38)",
+                        offset: 0.5
+                    },
+                    {
+                        transform: `perspective(360px) translate3d(-50%, calc(-50% + ${liftDy}px), 0) rotateY(360deg) scale(1.28)`,
+                        filter: "brightness(1.15)"
+                    }
+                ],
+                {
+                    duration: 420,
+                    easing: "cubic-bezier(0.42, 0, 0.25, 1)",
+                    fill: "forwards"
+                }
+            );
+            starFireworkAnims.push(spinAnim);
+
+            spinAnim.onfinish = () => {
+                if (!isStarFireworkAnimating) return;
+
+                const burstAnim = flightEl.animate(
+                    [
+                        {
+                            transform: `translate3d(-50%, calc(-50% + ${liftDy}px), 0) scale(1.28)`,
+                            opacity: 1
+                        },
+                        {
+                            transform: `translate3d(-50%, calc(-50% + ${liftDy}px), 0) scale(1.55)`,
+                            opacity: 0
+                        }
+                    ],
+                    {
+                        duration: 140,
+                        easing: "ease-out",
+                        fill: "forwards"
+                    }
+                );
+                starFireworkAnims.push(burstAnim);
+
+                const flashEl = document.createElement("div");
+                flashEl.className = "liquid-star-flash";
+                flashEl.style.left = `${startX}px`;
+                flashEl.style.top = `${targetY}px`;
+                document.body.appendChild(flashEl);
+                starFireworkNodes.push(flashEl);
+
+                const flashAnim = flashEl.animate(
+                    [
+                        { transform: "translate3d(-50%, -50%, 0) scale(0.4)", opacity: 0.95 },
+                        { transform: "translate3d(-50%, -50%, 0) scale(2.8)", opacity: 0 }
+                    ],
+                    {
+                        duration: 240,
+                        easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                        fill: "forwards"
+                    }
+                );
+                starFireworkAnims.push(flashAnim);
+
+                const sparkColors = ["#fbbf24", "#fde68a", "#f59e0b", "#ffffff"];
+                const sparkCount = 16;
+
+                for (let i = 0; i < sparkCount; i++) {
+                    const angle = (Math.PI * 2 * i) / sparkCount + (i % 2 === 0 ? 0.08 : -0.08);
+                    const dist = (i % 2 === 0 ? 28 : 19) + (i % 3) * 4;
+                    const dx = Math.cos(angle) * dist;
+                    const dy = Math.sin(angle) * dist;
+                    const size = i % 2 === 0 ? 4.5 : 3;
+                    const color = sparkColors[i % sparkColors.length];
+
+                    const spark = document.createElement("span");
+                    spark.className = "liquid-star-spark";
+                    spark.style.left = `${startX}px`;
+                    spark.style.top = `${targetY}px`;
+                    spark.style.width = `${size}px`;
+                    spark.style.height = `${size}px`;
+                    spark.style.backgroundColor = color;
+                    spark.style.boxShadow = `0 0 6px ${color}`;
+                    document.body.appendChild(spark);
+                    starFireworkNodes.push(spark);
+
+                    const sparkAnim = spark.animate(
+                        [
+                            {
+                                transform: "translate3d(-50%, -50%, 0) scale(1)",
+                                opacity: 1
+                            },
+                            {
+                                transform: `translate3d(calc(-50% + ${dx * 0.78}px), calc(-50% + ${dy * 0.78}px), 0) scale(0.95)`,
+                                opacity: 0.95,
+                                offset: 0.55
+                            },
+                            {
+                                transform: `translate3d(calc(-50% + ${dx}px), calc(-50% + ${dy + 8}px), 0) scale(0.15)`,
+                                opacity: 0
+                            }
+                        ],
+                        {
+                            duration: 380 + (i % 3) * 55,
+                            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                            fill: "forwards"
+                        }
+                    );
+                    starFireworkAnims.push(sparkAnim);
+                }
+
+                const litTimer = setTimeout(() => {
+                    isStarFireworkAnimating = false;
+                    onComplete();
+                    if (dockStarBtn) {
+                        dockStarBtn.classList.remove("is-star-lit");
+                        void dockStarBtn.offsetWidth;
+                        dockStarBtn.classList.add("is-star-lit");
+                        const removeLitTimer = setTimeout(() => {
+                            if (dockStarBtn) {
+                                dockStarBtn.classList.remove("is-star-lit");
+                            }
+                        }, 400);
+                        starFireworkTimers.push(removeLitTimer);
+                    }
+                }, 140);
+                starFireworkTimers.push(litTimer);
+
+                const cleanupTimer = setTimeout(() => {
+                    starFireworkAnims.forEach(a => a.cancel());
+                    starFireworkAnims = [];
+                    starFireworkNodes.forEach(n => n.remove());
+                    starFireworkNodes = [];
+                }, 520);
+                starFireworkTimers.push(cleanupTimer);
+            };
+        };
+    };
+
     dockStarBtn.addEventListener("click", (e: MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
         if (!currentDockEntry) return;
-        toggleBookmark(currentDockEntry, currentDockIsNumber);
-        syncPageBookmarkButtons();
+        const nowActive = toggleBookmark(currentDockEntry, currentDockIsNumber);
+        if (nowActive) {
+            playDockStarFirework(() => {
+                updateDockStarState();
+            });
+            syncPageBookmarkButtons();
+        } else {
+            if (cleanupStarFirework) {
+                cleanupStarFirework();
+            }
+            syncPageBookmarkButtons();
+        }
     });
 
     // 3. 本アイコン + テスト
@@ -1470,6 +1884,36 @@ export function initBookmarkSystem(
 
     // 4. メガホンアイコン + 発音
     const pronDockBtn = createDockButton("fa-solid fa-bullhorn", "発音");
+    pronDockBtn.classList.add("is-pron-btn");
+    dockPronBtn = pronDockBtn;
+
+    const pronIcon = pronDockBtn.querySelector<HTMLElement>("i");
+    if (pronIcon && pronIcon.parentElement) {
+        const iconWrap = document.createElement("span");
+        iconWrap.className = "liquid-pron-icon-wrap";
+        pronIcon.parentElement.insertBefore(iconWrap, pronIcon);
+        iconWrap.appendChild(pronIcon);
+
+        const eqBars = document.createElement("span");
+        eqBars.className = "liquid-eq-bars";
+        eqBars.setAttribute("aria-hidden", "true");
+        for (let i = 0; i < 5; i++) {
+            const bar = document.createElement("span");
+            bar.className = "liquid-eq-bar";
+            eqBars.appendChild(bar);
+        }
+        iconWrap.appendChild(eqBars);
+    }
+
+    if (unsubscribeAudioPlayback) {
+        unsubscribeAudioPlayback();
+        unsubscribeAudioPlayback = null;
+    }
+    unsubscribeAudioPlayback = onAudioPlaybackChange(isPlaying => {
+        if (!dockPronBtn) return;
+        dockPronBtn.classList.toggle("is-playing-audio", isPlaying);
+    });
+
     pronDockBtn.addEventListener("click", (e: MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
@@ -1506,6 +1950,7 @@ export function initBookmarkSystem(
     let dockSide: "left" | "right" = "left";
     let currentDockAnim: Animation | null = null;
     let currentActionsAnim: Animation | null = null;
+    let currentToggleBtnAnim: Animation | null = null;
     let currentSnapAnim: Animation | null = null;
 
     const getCollapsedCircleWidth = (): number => (window.innerWidth <= 480 ? 46 : 50);
@@ -1518,6 +1963,10 @@ export function initBookmarkSystem(
         if (currentActionsAnim) {
             currentActionsAnim.cancel();
             currentActionsAnim = null;
+        }
+        if (currentToggleBtnAnim) {
+            currentToggleBtnAnim.cancel();
+            currentToggleBtnAnim = null;
         }
         if (currentSnapAnim) {
             currentSnapAnim.cancel();
@@ -1635,6 +2084,10 @@ export function initBookmarkSystem(
         if (closeLiquidSearchImmediate) {
             closeLiquidSearchImmediate();
         }
+        if (cleanupStarFirework) {
+            cleanupStarFirework();
+            updateDockStarState();
+        }
         cancelDockAnimations();
 
         if (!isDockExpanded && immediate) {
@@ -1659,9 +2112,16 @@ export function initBookmarkSystem(
         const startRect = dockEl.getBoundingClientRect();
         const startWidth = startRect.width;
         const startHeight = startRect.height;
-        const edgeOffset = isRight ? Math.max(0, window.innerWidth - startRect.right) : Math.max(0, startRect.left);
+        const dockStyle = window.getComputedStyle(dockEl);
+        const btnStartRect = toggleDockBtn.getBoundingClientRect();
+        const btnStyle = window.getComputedStyle(toggleDockBtn);
         const collapsedWidth = getCollapsedCircleWidth();
-        const pullWidth = Math.min(startWidth * 1.04, window.innerWidth - edgeOffset - 4);
+        const borderX = (parseFloat(dockStyle.borderLeftWidth) || 0) + (parseFloat(dockStyle.borderRightWidth) || 0);
+        const borderY = (parseFloat(dockStyle.borderTopWidth) || 0) + (parseFloat(dockStyle.borderBottomWidth) || 0);
+        const collapsedInnerWidth = Math.max(0, collapsedWidth - borderX);
+        const collapsedInnerHeight = Math.max(0, collapsedWidth - borderY);
+        const duration = 280;
+        const easing = "cubic-bezier(0.22, 1, 0.36, 1)";
 
         const actionsAnim = dockActionsWrap.animate(
             [
@@ -1669,56 +2129,85 @@ export function initBookmarkSystem(
                 { opacity: 0, transform: `translate3d(${-12 * dirSign}px, 0, 0)` }
             ],
             {
-                duration: 150,
+                duration: 120,
                 easing: "ease-in",
                 fill: "forwards"
             }
         );
         currentActionsAnim = actionsAnim;
 
+        const toggleBtnAnim = toggleDockBtn.animate(
+            [
+                {
+                    width: `${btnStartRect.width}px`,
+                    height: `${btnStartRect.height}px`,
+                    background: "transparent",
+                    borderColor: btnStyle.borderColor,
+                    boxShadow: btnStyle.boxShadow
+                },
+                {
+                    width: `${collapsedInnerWidth}px`,
+                    height: `${collapsedInnerHeight}px`,
+                    background: "transparent",
+                    borderColor: "transparent",
+                    boxShadow: "none"
+                }
+            ],
+            {
+                duration,
+                easing,
+                fill: "forwards"
+            }
+        );
+        currentToggleBtnAnim = toggleBtnAnim;
+
         const anim = dockEl.animate(
             [
                 {
                     width: `${startWidth}px`,
                     height: `${startHeight}px`,
-                    transform: "translate3d(0, 0, 0) scaleY(1)"
-                },
-                {
-                    width: `${pullWidth}px`,
-                    height: `${startHeight}px`,
-                    transform: "translate3d(0, 0, 0) scaleY(0.95)",
-                    offset: 0.18
-                },
-                {
-                    width: `${collapsedWidth}px`,
-                    height: `${collapsedWidth}px`,
-                    transform: "translate3d(0, 0, 0) scaleY(1.05)",
-                    offset: 0.8
+                    paddingTop: dockStyle.paddingTop,
+                    paddingRight: dockStyle.paddingRight,
+                    paddingBottom: dockStyle.paddingBottom,
+                    paddingLeft: dockStyle.paddingLeft,
+                    gap: dockStyle.gap,
+                    transform: "translate3d(0, 0, 0)"
                 },
                 {
                     width: `${collapsedWidth}px`,
                     height: `${collapsedWidth}px`,
-                    transform: "translate3d(0, 0, 0) scaleY(1)"
+                    paddingTop: "0px",
+                    paddingRight: "0px",
+                    paddingBottom: "0px",
+                    paddingLeft: "0px",
+                    gap: "0px",
+                    transform: "translate3d(0, 0, 0)"
                 }
             ],
             {
-                duration: 360,
-                easing: "cubic-bezier(0.32, 0, 0.24, 1)"
+                duration,
+                easing,
+                fill: "forwards"
             }
         );
         currentDockAnim = anim;
 
         anim.onfinish = () => {
+            if (dockEl && !isDockExpanded) {
+                dockEl.classList.remove("is-expanded");
+                dockEl.style.width = "";
+            }
             if (currentDockAnim === anim) {
+                anim.cancel();
                 currentDockAnim = null;
+            }
+            if (currentToggleBtnAnim === toggleBtnAnim) {
+                toggleBtnAnim.cancel();
+                currentToggleBtnAnim = null;
             }
             if (currentActionsAnim === actionsAnim) {
                 actionsAnim.cancel();
                 currentActionsAnim = null;
-            }
-            if (dockEl && !isDockExpanded) {
-                dockEl.classList.remove("is-expanded");
-                dockEl.style.width = "";
             }
         };
     };
