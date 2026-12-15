@@ -88,9 +88,10 @@ let dockEl: HTMLElement | null = null;
 let dockStarBtn: HTMLButtonElement | null = null;
 let dockPronBtn: HTMLButtonElement | null = null;
 let closeLiquidSearchImmediate: (() => void) | null = null;
-let collapseLiquidDockImmediate: (() => void) | null = null;
+let expandLiquidDockImmediate: (() => void) | null = null;
 let isStarFireworkAnimating = false;
 let cleanupStarFirework: (() => void) | null = null;
+let cleanupSearchSpark: (() => void) | null = null;
 let unsubscribeAudioPlayback: (() => void) | null = null;
 
 function updateDockStarState(): void {
@@ -144,6 +145,9 @@ export function setBottomDockContext(
     if (cleanupStarFirework) {
         cleanupStarFirework();
     }
+    if (cleanupSearchSpark) {
+        cleanupSearchSpark();
+    }
     if (dockPronBtn) {
         dockPronBtn.classList.remove("is-playing-audio");
     }
@@ -152,17 +156,17 @@ export function setBottomDockContext(
         if (closeLiquidSearchImmediate) {
             closeLiquidSearchImmediate();
         }
-        if (collapseLiquidDockImmediate) {
-            collapseLiquidDockImmediate();
-        }
         dockEl.style.opacity = "0";
         dockEl.style.pointerEvents = "none";
         dockEl.style.transform = "translate3d(0, 20px, 0) scale(0.9)";
         return;
     }
 
-    if (collapseLiquidDockImmediate) {
-        collapseLiquidDockImmediate();
+    if (closeLiquidSearchImmediate) {
+        closeLiquidSearchImmediate();
+    }
+    if (expandLiquidDockImmediate) {
+        expandLiquidDockImmediate();
     }
     updateDockStarState();
     dockEl.style.opacity = "1";
@@ -973,6 +977,105 @@ export function initBookmarkSystem(
                 background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(251, 191, 36, 0.72) 45%, rgba(251, 191, 36, 0) 75%);
                 will-change: transform, opacity;
             }
+            /* 検索ボタン（リキッド・バウンス＆マイクロスパーク） */
+            .liquid-glass-btn.is-active-search i {
+                color: #7dd3fc;
+                filter:
+                    drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
+                    drop-shadow(0 0 7px rgba(56, 189, 248, 0.85));
+            }
+            .liquid-glass-btn.is-active-search .liquid-btn-label {
+                color: #bae6fd;
+                text-shadow:
+                    0 0 2px rgba(15, 23, 42, 0.98),
+                    0 0 8px rgba(56, 189, 248, 0.78);
+            }
+            .liquid-glass-btn.is-search-bouncing {
+                animation: liquidSearchBtnBounce 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .liquid-glass-btn.is-search-bouncing i {
+                animation: liquidSearchIconBounce 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .liquid-glass-btn.is-search-sucking {
+                animation: liquidSearchBtnSuck 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .liquid-glass-btn.is-search-sucking i {
+                animation: liquidSearchIconSuck 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            @keyframes liquidSearchBtnBounce {
+                0% {
+                    transform: scale(0.90, 1.07);
+                }
+                38% {
+                    transform: scale(1.07, 0.93);
+                }
+                70% {
+                    transform: scale(0.98, 1.02);
+                }
+                100% {
+                    transform: scale(1, 1);
+                }
+            }
+            @keyframes liquidSearchIconBounce {
+                0% {
+                    transform: scale(0.72) rotate(-14deg);
+                    filter: drop-shadow(0 0 12px rgba(125, 211, 252, 1));
+                }
+                42% {
+                    transform: scale(1.28) rotate(12deg);
+                    filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.98));
+                }
+                72% {
+                    transform: scale(0.93) rotate(-4deg);
+                }
+                100% {
+                    transform: scale(1) rotate(0deg);
+                }
+            }
+            @keyframes liquidSearchBtnSuck {
+                0% {
+                    transform: scale(1.05, 0.94);
+                }
+                45% {
+                    transform: scale(0.92, 1.06);
+                }
+                100% {
+                    transform: scale(1, 1);
+                }
+            }
+            @keyframes liquidSearchIconSuck {
+                0% {
+                    transform: scale(1.16) rotate(8deg);
+                }
+                48% {
+                    transform: scale(0.84) rotate(-8deg);
+                }
+                100% {
+                    transform: scale(1) rotate(0deg);
+                }
+            }
+            .liquid-search-spark {
+                position: fixed;
+                left: 0;
+                top: 0;
+                z-index: 980;
+                border-radius: 9999px;
+                pointer-events: none;
+                will-change: transform, opacity;
+            }
+            .liquid-search-ring {
+                position: fixed;
+                left: 0;
+                top: 0;
+                z-index: 979;
+                width: 18px;
+                height: 18px;
+                border-radius: 9999px;
+                border: 1.5px solid rgba(125, 211, 252, 0.92);
+                box-shadow: 0 0 10px rgba(56, 189, 248, 0.72);
+                pointer-events: none;
+                will-change: transform, opacity;
+            }
             /* 発音ボタン（案2：ライブ・イコライザー変形） */
             .liquid-pron-icon-wrap {
                 position: relative;
@@ -1315,7 +1418,7 @@ export function initBookmarkSystem(
 
     dockEl = document.createElement("nav");
     dockEl.id = "liquidGlassBottomDock";
-    dockEl.className = "liquid-glass-dock";
+    dockEl.className = "liquid-glass-dock is-expanded";
     dockEl.setAttribute("aria-label", "クイックアクション");
 
     // ドック上のタップ・クリックが背後要素に貫通しないように遮断
@@ -1531,12 +1634,132 @@ export function initBookmarkSystem(
         suckIntoMagnifierAndClose();
     };
 
+    let searchSparkNodes: HTMLElement[] = [];
+    let searchSparkTimers: ReturnType<typeof setTimeout>[] = [];
+    let searchSparkAnims: Animation[] = [];
+
+    cleanupSearchSpark = (): void => {
+        searchSparkTimers.forEach(t => clearTimeout(t));
+        searchSparkTimers = [];
+        searchSparkAnims.forEach(a => a.cancel());
+        searchSparkAnims = [];
+        searchSparkNodes.forEach(n => n.remove());
+        searchSparkNodes = [];
+        searchDockBtn.classList.remove("is-search-bouncing", "is-search-sucking");
+    };
+
+    const playSearchBounceAndSpark = (): void => {
+        if (cleanupSearchSpark) {
+            cleanupSearchSpark();
+        }
+
+        void searchDockBtn.offsetWidth;
+        searchDockBtn.classList.add("is-search-bouncing");
+        const bounceTimer = setTimeout(() => {
+            searchDockBtn.classList.remove("is-search-bouncing");
+        }, 500);
+        searchSparkTimers.push(bounceTimer);
+
+        if (typeof searchDockBtn.animate !== "function") return;
+
+        const iconEl = searchDockBtn.querySelector<HTMLElement>("i");
+        const targetRect = (iconEl || searchDockBtn).getBoundingClientRect();
+        const centerX = targetRect.left + targetRect.width / 2;
+        const centerY = targetRect.top + targetRect.height / 2;
+
+        const ringEl = document.createElement("span");
+        ringEl.className = "liquid-search-ring";
+        ringEl.style.left = `${centerX}px`;
+        ringEl.style.top = `${centerY}px`;
+        document.body.appendChild(ringEl);
+        searchSparkNodes.push(ringEl);
+
+        const ringAnim = ringEl.animate(
+            [
+                { transform: "translate3d(-50%, -50%, 0) scale(0.45)", opacity: 0.92 },
+                { transform: "translate3d(-50%, -50%, 0) scale(2.4)", opacity: 0 }
+            ],
+            {
+                duration: 340,
+                easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                fill: "forwards"
+            }
+        );
+        searchSparkAnims.push(ringAnim);
+
+        const sparkColors = ["#ffffff", "#e0f2fe", "#7dd3fc", "#38bdf8", "#00b4cc"];
+        const sparkCount = 12;
+
+        for (let i = 0; i < sparkCount; i++) {
+            const angle = (Math.PI * 2 * i) / sparkCount + (i % 2 === 0 ? 0.14 : -0.1);
+            const dist = (i % 2 === 0 ? 28 : 19) + (i % 3) * 3;
+            const dx = Math.cos(angle) * dist;
+            const dy = Math.sin(angle) * dist - 4;
+            const size = i % 3 === 0 ? 4.5 : i % 2 === 0 ? 3.5 : 2.5;
+            const color = sparkColors[i % sparkColors.length];
+
+            const spark = document.createElement("span");
+            spark.className = "liquid-search-spark";
+            spark.style.left = `${centerX}px`;
+            spark.style.top = `${centerY}px`;
+            spark.style.width = `${size}px`;
+            spark.style.height = `${size}px`;
+            spark.style.backgroundColor = color;
+            spark.style.boxShadow = `0 0 7px ${color}`;
+            document.body.appendChild(spark);
+            searchSparkNodes.push(spark);
+
+            const sparkAnim = spark.animate(
+                [
+                    {
+                        transform: "translate3d(-50%, -50%, 0) scale(0.4)",
+                        opacity: 1
+                    },
+                    {
+                        transform: `translate3d(calc(-50% + ${dx * 0.72}px), calc(-50% + ${dy * 0.72}px), 0) scale(1.08)`,
+                        opacity: 0.95,
+                        offset: 0.45
+                    },
+                    {
+                        transform: `translate3d(calc(-50% + ${dx}px), calc(-50% + ${dy}px), 0) scale(0.15)`,
+                        opacity: 0
+                    }
+                ],
+                {
+                    duration: 340 + (i % 3) * 45,
+                    easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                    fill: "forwards"
+                }
+            );
+            searchSparkAnims.push(sparkAnim);
+        }
+
+        const cleanupTimer = setTimeout(() => {
+            searchSparkAnims.forEach(a => a.cancel());
+            searchSparkAnims = [];
+            searchSparkNodes.forEach(n => n.remove());
+            searchSparkNodes = [];
+        }, 480);
+        searchSparkTimers.push(cleanupTimer);
+    };
+
+    const playSearchSuckBounce = (): void => {
+        searchDockBtn.classList.remove("is-search-bouncing", "is-search-sucking");
+        void searchDockBtn.offsetWidth;
+        searchDockBtn.classList.add("is-search-sucking");
+        const suckTimer = setTimeout(() => {
+            searchDockBtn.classList.remove("is-search-sucking");
+        }, 340);
+        searchSparkTimers.push(suckTimer);
+    };
+
     // 虫眼鏡ボタンへ吸い込まれるアニメーションで閉じる（入力文字もリセット）
     const suckIntoMagnifierAndClose = (): void => {
         if (!isLiquidSearchOpen) return;
         isLiquidSearchOpen = false;
         document.removeEventListener("pointerdown", onOutsideSearchPointerDown, true);
         searchDockBtn.classList.remove("is-active-search");
+        playSearchSuckBounce();
         liquidInput.value = "";
         liquidInput.blur();
 
@@ -1619,6 +1842,7 @@ export function initBookmarkSystem(
 
         isLiquidSearchOpen = true;
         searchDockBtn.classList.add("is-active-search");
+        playSearchBounceAndSpark();
         searchPopupEl.classList.remove("is-closing");
         searchPopupEl.classList.add("is-open");
         document.addEventListener("pointerdown", onOutsideSearchPointerDown, true);
@@ -1929,11 +2153,11 @@ export function initBookmarkSystem(
     const toggleDockBtn = document.createElement("button");
     toggleDockBtn.type = "button";
     toggleDockBtn.className = "liquid-dock-toggle-btn";
-    toggleDockBtn.setAttribute("aria-label", "クイックアクションを開く");
-    toggleDockBtn.setAttribute("aria-expanded", "false");
+    toggleDockBtn.setAttribute("aria-label", "クイックアクションを閉じる");
+    toggleDockBtn.setAttribute("aria-expanded", "true");
 
     const toggleDockIcon = document.createElement("i");
-    toggleDockIcon.className = "fa-solid fa-bars";
+    toggleDockIcon.className = "fa-solid fa-xmark";
     toggleDockBtn.appendChild(toggleDockIcon);
 
     const dockActionsWrap = document.createElement("div");
@@ -1946,7 +2170,7 @@ export function initBookmarkSystem(
     dockEl.appendChild(toggleDockBtn);
     dockEl.appendChild(dockActionsWrap);
 
-    let isDockExpanded = false;
+    let isDockExpanded = true;
     let dockSide: "left" | "right" = "left";
     let currentDockAnim: Animation | null = null;
     let currentActionsAnim: Animation | null = null;
@@ -1988,11 +2212,26 @@ export function initBookmarkSystem(
         toggleDockBtn.setAttribute("aria-expanded", String(expanded));
     };
 
-    const expandDock = (): void => {
-        if (!dockEl || isDockExpanded) return;
+    const expandDock = (immediate = false): void => {
+        if (!dockEl) return;
+        if (isDockExpanded) {
+            if (immediate) {
+                cancelDockAnimations();
+                dockEl.classList.add("is-expanded");
+                dockEl.style.width = "";
+                setToggleVisualState(true);
+            }
+            return;
+        }
         cancelDockAnimations();
         isDockExpanded = true;
         setToggleVisualState(true);
+
+        if (immediate || typeof dockEl.animate !== "function") {
+            dockEl.classList.add("is-expanded");
+            dockEl.style.width = "";
+            return;
+        }
 
         const isRight = dockSide === "right";
         const dirSign = isRight ? -1 : 1;
@@ -2087,6 +2326,9 @@ export function initBookmarkSystem(
         if (cleanupStarFirework) {
             cleanupStarFirework();
             updateDockStarState();
+        }
+        if (cleanupSearchSpark) {
+            cleanupSearchSpark();
         }
         cancelDockAnimations();
 
@@ -2212,8 +2454,8 @@ export function initBookmarkSystem(
         };
     };
 
-    collapseLiquidDockImmediate = (): void => {
-        collapseDock(true);
+    expandLiquidDockImmediate = (): void => {
+        expandDock(true);
     };
 
     // 円形ボタンの上下左右ドラッグ移動および左右端への吸着（スナップ）制御・localStorage保存対応
