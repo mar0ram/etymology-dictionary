@@ -977,24 +977,24 @@ export function initBookmarkSystem(
                 background: radial-gradient(circle, rgba(255, 255, 255, 0.95) 0%, rgba(251, 191, 36, 0.72) 45%, rgba(251, 191, 36, 0) 75%);
                 will-change: transform, opacity;
             }
-            /* 検索ボタン（リキッド・バウンス＆マイクロスパーク） */
+            /* 検索ボタン（レンズ・ズーム＆サーチライト投影＋マイクロスパーク） */
             .liquid-glass-btn.is-active-search i {
                 color: #7dd3fc;
                 filter:
                     drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
-                    drop-shadow(0 0 7px rgba(56, 189, 248, 0.85));
+                    drop-shadow(0 0 9px rgba(56, 189, 248, 0.95));
             }
             .liquid-glass-btn.is-active-search .liquid-btn-label {
                 color: #bae6fd;
                 text-shadow:
                     0 0 2px rgba(15, 23, 42, 0.98),
-                    0 0 8px rgba(56, 189, 248, 0.78);
+                    0 0 8px rgba(56, 189, 248, 0.82);
             }
             .liquid-glass-btn.is-search-bouncing {
-                animation: liquidSearchBtnBounce 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+                animation: liquidSearchBtnZoom 0.95s cubic-bezier(0.22, 1, 0.36, 1);
             }
             .liquid-glass-btn.is-search-bouncing i {
-                animation: liquidSearchIconBounce 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+                animation: liquidSearchLensZoom 0.95s cubic-bezier(0.22, 1, 0.36, 1);
             }
             .liquid-glass-btn.is-search-sucking {
                 animation: liquidSearchBtnSuck 0.32s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1002,34 +1002,44 @@ export function initBookmarkSystem(
             .liquid-glass-btn.is-search-sucking i {
                 animation: liquidSearchIconSuck 0.32s cubic-bezier(0.22, 1, 0.36, 1);
             }
-            @keyframes liquidSearchBtnBounce {
+            @keyframes liquidSearchBtnZoom {
                 0% {
-                    transform: scale(0.90, 1.07);
+                    transform: scale(0.92, 1.06);
                 }
-                38% {
-                    transform: scale(1.07, 0.93);
+                26% {
+                    transform: scale(1.06, 0.95);
                 }
-                70% {
-                    transform: scale(0.98, 1.02);
+                56% {
+                    transform: scale(0.99, 1.01);
                 }
                 100% {
                     transform: scale(1, 1);
                 }
             }
-            @keyframes liquidSearchIconBounce {
+            @keyframes liquidSearchLensZoom {
                 0% {
-                    transform: scale(0.72) rotate(-14deg);
-                    filter: drop-shadow(0 0 12px rgba(125, 211, 252, 1));
+                    transform: scale(0.76) rotate(-14deg);
+                    filter:
+                        drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
+                        drop-shadow(0 0 10px rgba(125, 211, 252, 0.95));
                 }
-                42% {
-                    transform: scale(1.28) rotate(12deg);
-                    filter: drop-shadow(0 0 14px rgba(56, 189, 248, 0.98));
+                32% {
+                    transform: scale(1.34) rotate(12deg);
+                    filter:
+                        drop-shadow(0 0 3px rgba(255, 255, 255, 0.95))
+                        drop-shadow(0 0 18px rgba(56, 189, 248, 1));
                 }
-                72% {
-                    transform: scale(0.93) rotate(-4deg);
+                68% {
+                    transform: scale(1.08) rotate(2deg);
+                    filter:
+                        drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
+                        drop-shadow(0 0 12px rgba(56, 189, 248, 0.92));
                 }
                 100% {
                     transform: scale(1) rotate(0deg);
+                    filter:
+                        drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
+                        drop-shadow(0 0 9px rgba(56, 189, 248, 0.95));
                 }
             }
             @keyframes liquidSearchBtnSuck {
@@ -1054,6 +1064,17 @@ export function initBookmarkSystem(
                     transform: scale(1) rotate(0deg);
                 }
             }
+            .liquid-search-beam-layer {
+                position: fixed;
+                inset: 0;
+                width: 100vw;
+                height: 100vh;
+                z-index: 952;
+                pointer-events: none;
+                overflow: visible;
+                opacity: 0;
+                mix-blend-mode: screen;
+            }
             .liquid-search-spark {
                 position: fixed;
                 left: 0;
@@ -1071,8 +1092,8 @@ export function initBookmarkSystem(
                 width: 18px;
                 height: 18px;
                 border-radius: 9999px;
-                border: 1.5px solid rgba(125, 211, 252, 0.92);
-                box-shadow: 0 0 10px rgba(56, 189, 248, 0.72);
+                border: 1.5px solid rgba(125, 211, 252, 0.95);
+                box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
                 pointer-events: none;
                 will-change: transform, opacity;
             }
@@ -1205,27 +1226,20 @@ export function initBookmarkSystem(
                 opacity: 0;
                 visibility: hidden;
                 pointer-events: none;
-                transform: translate(-50%, 24px) scale(0.06);
-                transition:
-                    transform 0.34s cubic-bezier(0.34, 1.56, 0.64, 1),
-                    opacity 0.22s ease,
-                    visibility 0.34s;
+                filter: blur(0px);
+                transform: translate3d(-50%, 0, 0) scale(0.06);
+                will-change: transform, opacity, filter;
             }
             .liquid-search-popup.is-open {
                 opacity: 1;
                 visibility: visible;
                 pointer-events: auto;
-                transform: translate(-50%, 0) scale(1);
+                filter: blur(0px);
+                transform: translate3d(-50%, 0, 0) scale(1);
             }
             .liquid-search-popup.is-closing {
-                opacity: 0;
-                visibility: hidden;
+                visibility: visible;
                 pointer-events: none;
-                transform: translate(-50%, 24px) scale(0.05);
-                transition:
-                    transform 0.26s cubic-bezier(0.36, 0, 0.66, -0.2),
-                    opacity 0.20s ease,
-                    visibility 0.26s;
             }
             .liquid-search-bar-row {
                 display: flex;
@@ -1416,6 +1430,9 @@ export function initBookmarkSystem(
     const existingSearchPopup = document.getElementById("liquidGlassSearchPopup");
     if (existingSearchPopup) existingSearchPopup.remove();
 
+    const existingSearchBeam = document.getElementById("liquidGlassSearchBeam");
+    if (existingSearchBeam) existingSearchBeam.remove();
+
     dockEl = document.createElement("nav");
     dockEl.id = "liquidGlassBottomDock";
     dockEl.className = "liquid-glass-dock is-expanded";
@@ -1486,6 +1503,62 @@ export function initBookmarkSystem(
     searchPopupEl.appendChild(liquidHistoryList);
     document.body.appendChild(searchPopupEl);
 
+    // サーチライト投影用のSVGレイヤー（ドックの上・検索ポップアップの背後に配置）
+    const svgNs = "http://www.w3.org/2000/svg";
+    const searchBeamSvg = document.createElementNS(svgNs, "svg");
+    searchBeamSvg.id = "liquidGlassSearchBeam";
+    searchBeamSvg.setAttribute("class", "liquid-search-beam-layer");
+    searchBeamSvg.setAttribute("aria-hidden", "true");
+    searchBeamSvg.innerHTML = `
+        <defs>
+            <linearGradient id="liquid-beam-outer-grad" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="rgba(186, 230, 253, 0.80)" />
+                <stop offset="32%" stop-color="rgba(56, 189, 248, 0.52)" />
+                <stop offset="78%" stop-color="rgba(0, 180, 204, 0.34)" />
+                <stop offset="100%" stop-color="rgba(56, 189, 248, 0.24)" />
+            </linearGradient>
+            <linearGradient id="liquid-beam-core-grad" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="rgba(255, 255, 255, 0.94)" />
+                <stop offset="36%" stop-color="rgba(125, 211, 252, 0.56)" />
+                <stop offset="80%" stop-color="rgba(56, 189, 248, 0.30)" />
+                <stop offset="100%" stop-color="rgba(125, 211, 252, 0.20)" />
+            </linearGradient>
+            <radialGradient id="liquid-beam-source-grad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="rgba(255, 255, 255, 0.96)" />
+                <stop offset="45%" stop-color="rgba(125, 211, 252, 0.62)" />
+                <stop offset="100%" stop-color="rgba(56, 189, 248, 0)" />
+            </radialGradient>
+            <radialGradient id="liquid-beam-halo-grad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="rgba(186, 230, 253, 0.46)" />
+                <stop offset="55%" stop-color="rgba(56, 189, 248, 0.24)" />
+                <stop offset="100%" stop-color="rgba(0, 180, 204, 0)" />
+            </radialGradient>
+            <filter id="liquid-beam-soft-blur" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+                <feGaussianBlur stdDeviation="9" />
+            </filter>
+            <filter id="liquid-beam-core-blur" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+                <feGaussianBlur stdDeviation="4" />
+            </filter>
+        </defs>
+        <g id="liquidBeamGroup">
+            <ellipse id="liquidBeamHalo" fill="url(#liquid-beam-halo-grad)" filter="url(#liquid-beam-soft-blur)" />
+            <polygon id="liquidBeamOuter" fill="url(#liquid-beam-outer-grad)" filter="url(#liquid-beam-soft-blur)" />
+            <polygon id="liquidBeamCore" fill="url(#liquid-beam-core-grad)" filter="url(#liquid-beam-core-blur)" />
+            <circle id="liquidBeamSource" r="18" fill="url(#liquid-beam-source-grad)" />
+        </g>
+    `;
+    document.body.appendChild(searchBeamSvg);
+
+    const beamGroupEl = searchBeamSvg.querySelector<SVGGElement>("#liquidBeamGroup");
+    const beamOuterGrad = searchBeamSvg.querySelector<SVGLinearGradientElement>("#liquid-beam-outer-grad");
+    const beamCoreGrad = searchBeamSvg.querySelector<SVGLinearGradientElement>("#liquid-beam-core-grad");
+    const beamSoftFilter = searchBeamSvg.querySelector<SVGFilterElement>("#liquid-beam-soft-blur");
+    const beamCoreFilter = searchBeamSvg.querySelector<SVGFilterElement>("#liquid-beam-core-blur");
+    const beamHaloEl = searchBeamSvg.querySelector<SVGEllipseElement>("#liquidBeamHalo");
+    const beamOuterEl = searchBeamSvg.querySelector<SVGPolygonElement>("#liquidBeamOuter");
+    const beamCoreEl = searchBeamSvg.querySelector<SVGPolygonElement>("#liquidBeamCore");
+    const beamSourceEl = searchBeamSvg.querySelector<SVGCircleElement>("#liquidBeamSource");
+
     // タップ・クリック後のゴーストクリック貫通を防ぐ一時シールド関数
     const blockGhostClickThrough = (): void => {
         const shield = document.createElement("div");
@@ -1514,25 +1587,58 @@ export function initBookmarkSystem(
     let isLiquidSearchOpen = false;
     let closeAnimTimer: ReturnType<typeof setTimeout> | null = null;
 
+    interface SearchPopupLayout {
+        sourceX: number;
+        sourceY: number;
+        popLeft: number;
+        popTop: number;
+        popWidth: number;
+        popHeight: number;
+        isAbove: boolean;
+    }
+
     // 虫眼鏡ボタンの中心座標とドックの上下位置を基準にポップアップ配置・transform-origin を計算
-    const updatePopupOriginToSearchBtn = (): void => {
+    const updatePopupOriginToSearchBtn = (): SearchPopupLayout => {
         const btnRect = searchDockBtn.getBoundingClientRect();
+        const iconEl = searchDockBtn.querySelector<HTMLElement>("i");
+        const iconRect = (iconEl || searchDockBtn).getBoundingClientRect();
         const dockRect = dockEl ? dockEl.getBoundingClientRect() : btnRect;
-        const popWidth = Math.min(window.innerWidth * 0.92, 440);
+        const popWidth = searchPopupEl.offsetWidth || Math.min(window.innerWidth * 0.92, 440);
+        const popHeight = searchPopupEl.offsetHeight || 68;
         const popLeft = (window.innerWidth - popWidth) / 2;
-        const originX = Math.max(24, Math.min(popWidth - 24, btnRect.left + btnRect.width / 2 - popLeft));
+        const sourceX = iconRect.left + iconRect.width / 2;
+        const sourceY = iconRect.top + iconRect.height / 2;
 
         const spaceAbove = dockRect.top;
         const spaceBelow = window.innerHeight - dockRect.bottom;
-        if (spaceAbove >= 260 || spaceAbove >= spaceBelow) {
+        const isAbove = spaceAbove >= 260 || spaceAbove >= spaceBelow;
+        let popTop: number;
+
+        if (isAbove) {
+            const bottomPx = Math.max(12, Math.round(window.innerHeight - dockRect.top + 12));
             searchPopupEl.style.top = "auto";
-            searchPopupEl.style.bottom = `${Math.max(12, Math.round(window.innerHeight - dockRect.top + 12))}px`;
-            searchPopupEl.style.transformOrigin = `${Math.round(originX)}px calc(100% + 42px)`;
+            searchPopupEl.style.bottom = `${bottomPx}px`;
+            popTop = window.innerHeight - bottomPx - popHeight;
         } else {
+            const topPx = Math.max(12, Math.round(dockRect.bottom + 12));
             searchPopupEl.style.bottom = "auto";
-            searchPopupEl.style.top = `${Math.max(12, Math.round(dockRect.bottom + 12))}px`;
-            searchPopupEl.style.transformOrigin = `${Math.round(originX)}px -36px`;
+            searchPopupEl.style.top = `${topPx}px`;
+            popTop = topPx;
         }
+
+        const originX = sourceX - popLeft;
+        const originY = sourceY - popTop;
+        searchPopupEl.style.transformOrigin = `${Math.round(originX)}px ${Math.round(originY)}px`;
+
+        return {
+            sourceX,
+            sourceY,
+            popLeft,
+            popTop,
+            popWidth,
+            popHeight,
+            isAbove
+        };
     };
 
     // 検索履歴・入力候補リストの描画
@@ -1634,9 +1740,138 @@ export function initBookmarkSystem(
         suckIntoMagnifierAndClose();
     };
 
+    const SEARCH_OPEN_DURATION = 950;
+    const SEARCH_OPEN_EASING = "cubic-bezier(0.16, 1, 0.3, 1)";
+    const SEARCH_CLOSE_DURATION = 260;
+    const SEARCH_CLOSE_EASING = "cubic-bezier(0.36, 0, 0.66, -0.2)";
+
     let searchSparkNodes: HTMLElement[] = [];
     let searchSparkTimers: ReturnType<typeof setTimeout>[] = [];
     let searchSparkAnims: Animation[] = [];
+    let searchBeamAnim: Animation | null = null;
+    let searchPopupAnim: Animation | null = null;
+    let searchBeamCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const updateSearchBeamGeometry = (layout: SearchPopupLayout): void => {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        searchBeamSvg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
+        if (beamSoftFilter) {
+            beamSoftFilter.setAttribute("x", "-40");
+            beamSoftFilter.setAttribute("y", "-40");
+            beamSoftFilter.setAttribute("width", String(vw + 80));
+            beamSoftFilter.setAttribute("height", String(vh + 80));
+        }
+        if (beamCoreFilter) {
+            beamCoreFilter.setAttribute("x", "-40");
+            beamCoreFilter.setAttribute("y", "-40");
+            beamCoreFilter.setAttribute("width", String(vw + 80));
+            beamCoreFilter.setAttribute("height", String(vh + 80));
+        }
+
+        const { sourceX: sx, sourceY: sy, popLeft, popTop, popWidth, popHeight, isAbove } = layout;
+        const popRight = popLeft + popWidth;
+        const popBottom = popTop + popHeight;
+        const popCenterX = popLeft + popWidth / 2;
+        const popCenterY = popTop + popHeight / 2;
+        const sideThreshold = 24;
+
+        let outerPoints: string;
+        let corePoints: string;
+        let gradEndX: number;
+        let gradEndY: number;
+        let haloCx: number;
+        let haloCy: number;
+        let haloRx: number;
+        let haloRy: number;
+
+        if (sx < popLeft - sideThreshold) {
+            // ② 検索ボックスが検索ボタンの右上側（または右下側）：ボックスの左辺全体を照らす
+            const edgeX = popLeft + 10;
+            outerPoints = `${sx},${sy} ${edgeX},${popTop} ${edgeX},${popBottom}`;
+            corePoints = `${sx},${sy} ${edgeX},${popTop + popHeight * 0.14} ${edgeX},${popBottom - popHeight * 0.14}`;
+            gradEndX = edgeX + 4;
+            gradEndY = popCenterY;
+            haloCx = popLeft + 4;
+            haloCy = popCenterY;
+            haloRx = 22;
+            haloRy = Math.max(24, Math.round(popHeight * 0.5));
+        } else if (sx > popRight + sideThreshold) {
+            // ドック右端配置時（左上側／左下側）：ボックスの右辺全体を照らす
+            const edgeX = popRight - 10;
+            outerPoints = `${sx},${sy} ${edgeX},${popTop} ${edgeX},${popBottom}`;
+            corePoints = `${sx},${sy} ${edgeX},${popTop + popHeight * 0.14} ${edgeX},${popBottom - popHeight * 0.14}`;
+            gradEndX = edgeX - 4;
+            gradEndY = popCenterY;
+            haloCx = popRight - 4;
+            haloCy = popCenterY;
+            haloRx = 22;
+            haloRy = Math.max(24, Math.round(popHeight * 0.5));
+        } else {
+            // ① 検索ボックスが検索ボタンの真上（または真下）：ボックスの底辺（または上辺）全体を照らす
+            const edgeY = isAbove ? popBottom - 10 : popTop + 10;
+            outerPoints = `${sx},${sy} ${popLeft},${edgeY} ${popRight},${edgeY}`;
+            corePoints = `${sx},${sy} ${popLeft + popWidth * 0.14},${edgeY} ${popRight - popWidth * 0.14},${edgeY}`;
+            gradEndX = popCenterX;
+            gradEndY = isAbove ? edgeY - 4 : edgeY + 4;
+            haloCx = popCenterX;
+            haloCy = isAbove ? popBottom - 4 : popTop + 4;
+            haloRx = Math.round(popWidth * 0.5);
+            haloRy = 22;
+        }
+
+        if (beamOuterGrad) {
+            beamOuterGrad.setAttribute("x1", String(sx));
+            beamOuterGrad.setAttribute("y1", String(sy));
+            beamOuterGrad.setAttribute("x2", String(gradEndX));
+            beamOuterGrad.setAttribute("y2", String(gradEndY));
+        }
+        if (beamCoreGrad) {
+            beamCoreGrad.setAttribute("x1", String(sx));
+            beamCoreGrad.setAttribute("y1", String(sy));
+            beamCoreGrad.setAttribute("x2", String(gradEndX));
+            beamCoreGrad.setAttribute("y2", String(gradEndY));
+        }
+        if (beamOuterEl) {
+            beamOuterEl.setAttribute("points", outerPoints);
+        }
+        if (beamCoreEl) {
+            beamCoreEl.setAttribute("points", corePoints);
+        }
+        if (beamSourceEl) {
+            beamSourceEl.setAttribute("cx", String(sx));
+            beamSourceEl.setAttribute("cy", String(sy));
+        }
+        if (beamHaloEl) {
+            beamHaloEl.setAttribute("cx", String(haloCx));
+            beamHaloEl.setAttribute("cy", String(haloCy));
+            beamHaloEl.setAttribute("rx", String(haloRx));
+            beamHaloEl.setAttribute("ry", String(haloRy));
+        }
+        if (beamGroupEl) {
+            beamGroupEl.style.transformOrigin = `${sx}px ${sy}px`;
+        }
+    };
+
+    const hideSearchBeamImmediate = (): void => {
+        if (searchBeamCloseTimer) {
+            clearTimeout(searchBeamCloseTimer);
+            searchBeamCloseTimer = null;
+        }
+        if (searchBeamAnim) {
+            searchBeamAnim.cancel();
+            searchBeamAnim = null;
+        }
+        if (searchPopupAnim) {
+            searchPopupAnim.cancel();
+            searchPopupAnim = null;
+        }
+        if (beamGroupEl) {
+            beamGroupEl.style.transform = "";
+            beamGroupEl.style.opacity = "";
+        }
+        searchBeamSvg.style.opacity = "0";
+    };
 
     cleanupSearchSpark = (): void => {
         searchSparkTimers.forEach(t => clearTimeout(t));
@@ -1645,27 +1880,77 @@ export function initBookmarkSystem(
         searchSparkAnims = [];
         searchSparkNodes.forEach(n => n.remove());
         searchSparkNodes = [];
+        hideSearchBeamImmediate();
         searchDockBtn.classList.remove("is-search-bouncing", "is-search-sucking");
     };
 
-    const playSearchBounceAndSpark = (): void => {
+    const playSearchBounceAndSpark = (layout: SearchPopupLayout): void => {
         if (cleanupSearchSpark) {
             cleanupSearchSpark();
         }
 
+        // 1. レンズ・ズーム（0.95s）
         void searchDockBtn.offsetWidth;
         searchDockBtn.classList.add("is-search-bouncing");
         const bounceTimer = setTimeout(() => {
             searchDockBtn.classList.remove("is-search-bouncing");
-        }, 500);
+        }, SEARCH_OPEN_DURATION + 30);
         searchSparkTimers.push(bounceTimer);
+
+        // 2. サーチライト投影＆検索ボックス出現を同一時間・同一イージング・同一スケール曲線で完全同期
+        updateSearchBeamGeometry(layout);
+        searchBeamSvg.style.opacity = "1";
+
+        if (beamGroupEl && typeof beamGroupEl.animate === "function") {
+            const openBeamAnim = beamGroupEl.animate(
+                [
+                    { transform: "scale(0.06)", opacity: 0 },
+                    { transform: "scale(0.859)", opacity: 1, offset: 0.85 },
+                    { transform: "scale(1)", opacity: 0.72 }
+                ],
+                {
+                    duration: SEARCH_OPEN_DURATION,
+                    easing: SEARCH_OPEN_EASING,
+                    fill: "forwards"
+                }
+            );
+            searchBeamAnim = openBeamAnim;
+            openBeamAnim.onfinish = () => {
+                if (searchBeamAnim !== openBeamAnim) return;
+                beamGroupEl.style.transform = "scale(1)";
+                beamGroupEl.style.opacity = "0.72";
+                openBeamAnim.cancel();
+                searchBeamAnim = null;
+            };
+        }
+
+        if (typeof searchPopupEl.animate === "function") {
+            const openPopupAnim = searchPopupEl.animate(
+                [
+                    { transform: "translate3d(-50%, 0, 0) scale(0.06)", opacity: 0, filter: "blur(6px)" },
+                    { transform: "translate3d(-50%, 0, 0) scale(0.859)", opacity: 1, filter: "blur(0.5px)", offset: 0.85 },
+                    { transform: "translate3d(-50%, 0, 0) scale(1)", opacity: 1, filter: "blur(0px)" }
+                ],
+                {
+                    duration: SEARCH_OPEN_DURATION,
+                    easing: SEARCH_OPEN_EASING,
+                    fill: "forwards"
+                }
+            );
+            searchPopupAnim = openPopupAnim;
+            openPopupAnim.onfinish = () => {
+                if (searchPopupAnim !== openPopupAnim) return;
+                openPopupAnim.cancel();
+                searchPopupAnim = null;
+            };
+        }
 
         if (typeof searchDockBtn.animate !== "function") return;
 
-        const iconEl = searchDockBtn.querySelector<HTMLElement>("i");
-        const targetRect = (iconEl || searchDockBtn).getBoundingClientRect();
-        const centerX = targetRect.left + targetRect.width / 2;
-        const centerY = targetRect.top + targetRect.height / 2;
+        // 3. マイクロスパークを重ねる
+        const centerX = layout.sourceX;
+        const centerY = layout.sourceY;
+        const dirY = layout.isAbove ? -1 : 1;
 
         const ringEl = document.createElement("span");
         ringEl.className = "liquid-search-ring";
@@ -1676,11 +1961,11 @@ export function initBookmarkSystem(
 
         const ringAnim = ringEl.animate(
             [
-                { transform: "translate3d(-50%, -50%, 0) scale(0.45)", opacity: 0.92 },
-                { transform: "translate3d(-50%, -50%, 0) scale(2.4)", opacity: 0 }
+                { transform: "translate3d(-50%, -50%, 0) scale(0.45)", opacity: 0.95 },
+                { transform: "translate3d(-50%, -50%, 0) scale(2.65)", opacity: 0 }
             ],
             {
-                duration: 340,
+                duration: 560,
                 easing: "cubic-bezier(0.16, 1, 0.3, 1)",
                 fill: "forwards"
             }
@@ -1692,9 +1977,9 @@ export function initBookmarkSystem(
 
         for (let i = 0; i < sparkCount; i++) {
             const angle = (Math.PI * 2 * i) / sparkCount + (i % 2 === 0 ? 0.14 : -0.1);
-            const dist = (i % 2 === 0 ? 28 : 19) + (i % 3) * 3;
+            const dist = (i % 2 === 0 ? 32 : 21) + (i % 3) * 4;
             const dx = Math.cos(angle) * dist;
-            const dy = Math.sin(angle) * dist - 4;
+            const dy = Math.sin(angle) * dist + 7 * dirY;
             const size = i % 3 === 0 ? 4.5 : i % 2 === 0 ? 3.5 : 2.5;
             const color = sparkColors[i % sparkColors.length];
 
@@ -1705,7 +1990,7 @@ export function initBookmarkSystem(
             spark.style.width = `${size}px`;
             spark.style.height = `${size}px`;
             spark.style.backgroundColor = color;
-            spark.style.boxShadow = `0 0 7px ${color}`;
+            spark.style.boxShadow = `0 0 8px ${color}`;
             document.body.appendChild(spark);
             searchSparkNodes.push(spark);
 
@@ -1716,7 +2001,7 @@ export function initBookmarkSystem(
                         opacity: 1
                     },
                     {
-                        transform: `translate3d(calc(-50% + ${dx * 0.72}px), calc(-50% + ${dy * 0.72}px), 0) scale(1.08)`,
+                        transform: `translate3d(calc(-50% + ${dx * 0.72}px), calc(-50% + ${dy * 0.72}px), 0) scale(1.1)`,
                         opacity: 0.95,
                         offset: 0.45
                     },
@@ -1726,7 +2011,7 @@ export function initBookmarkSystem(
                     }
                 ],
                 {
-                    duration: 340 + (i % 3) * 45,
+                    duration: 520 + (i % 3) * 75,
                     easing: "cubic-bezier(0.16, 1, 0.3, 1)",
                     fill: "forwards"
                 }
@@ -1739,7 +2024,7 @@ export function initBookmarkSystem(
             searchSparkAnims = [];
             searchSparkNodes.forEach(n => n.remove());
             searchSparkNodes = [];
-        }, 480);
+        }, 720);
         searchSparkTimers.push(cleanupTimer);
     };
 
@@ -1753,25 +2038,110 @@ export function initBookmarkSystem(
         searchSparkTimers.push(suckTimer);
     };
 
-    // 虫眼鏡ボタンへ吸い込まれるアニメーションで閉じる（入力文字もリセット）
+    // 虫眼鏡ボタンへ吸い込まれるアニメーションで閉じる（入力文字もリセット・サーチライトと完全同期）
     const suckIntoMagnifierAndClose = (): void => {
         if (!isLiquidSearchOpen) return;
         isLiquidSearchOpen = false;
         document.removeEventListener("pointerdown", onOutsideSearchPointerDown, true);
         searchDockBtn.classList.remove("is-active-search");
+
+        // 出現途中で閉じた場合も現在スケールからシームレスに吸い込む
+        let openProgress = 1;
+        if (searchBeamAnim && searchBeamAnim.playState === "running") {
+            const p = searchBeamAnim.effect?.getComputedTiming().progress;
+            if (typeof p === "number" && Number.isFinite(p)) {
+                openProgress = Math.max(0.02, Math.min(1, p));
+            }
+        }
+        const startScale = 0.06 + 0.94 * openProgress;
+        const startBeamOpacity =
+            openProgress < 0.85
+                ? openProgress / 0.85
+                : 1 - ((openProgress - 0.85) / 0.15) * 0.28;
+        const startPopupOpacity = Math.min(1, openProgress / 0.85);
+        const startPopupBlur =
+            openProgress < 0.85
+                ? 6 - (openProgress / 0.85) * 5.5
+                : 0.5 * (1 - (openProgress - 0.85) / 0.15);
+
+        if (closeAnimTimer) {
+            clearTimeout(closeAnimTimer);
+            closeAnimTimer = null;
+        }
+        if (searchBeamCloseTimer) {
+            clearTimeout(searchBeamCloseTimer);
+            searchBeamCloseTimer = null;
+        }
+        if (searchBeamAnim) {
+            searchBeamAnim.cancel();
+            searchBeamAnim = null;
+        }
+        if (searchPopupAnim) {
+            searchPopupAnim.cancel();
+            searchPopupAnim = null;
+        }
+
+        const layout = updatePopupOriginToSearchBtn();
+        updateSearchBeamGeometry(layout);
         playSearchSuckBounce();
         liquidInput.value = "";
         liquidInput.blur();
 
-        updatePopupOriginToSearchBtn();
         searchPopupEl.classList.remove("is-open");
         searchPopupEl.classList.add("is-closing");
 
-        if (closeAnimTimer) clearTimeout(closeAnimTimer);
-        closeAnimTimer = setTimeout(() => {
+        const finishClose = (): void => {
+            hideSearchBeamImmediate();
             searchPopupEl.classList.remove("is-closing");
             liquidHistoryList.innerHTML = "";
-        }, 270);
+        };
+
+        if (
+            beamGroupEl &&
+            typeof beamGroupEl.animate === "function" &&
+            typeof searchPopupEl.animate === "function"
+        ) {
+            searchBeamSvg.style.opacity = "1";
+            const closeBeamAnim = beamGroupEl.animate(
+                [
+                    { transform: `scale(${startScale})`, opacity: startBeamOpacity },
+                    { transform: "scale(0.06)", opacity: 0 }
+                ],
+                {
+                    duration: SEARCH_CLOSE_DURATION,
+                    easing: SEARCH_CLOSE_EASING,
+                    fill: "forwards"
+                }
+            );
+            const closePopupAnim = searchPopupEl.animate(
+                [
+                    {
+                        transform: `translate3d(-50%, 0, 0) scale(${startScale})`,
+                        opacity: startPopupOpacity,
+                        filter: `blur(${startPopupBlur.toFixed(2)}px)`
+                    },
+                    {
+                        transform: "translate3d(-50%, 0, 0) scale(0.06)",
+                        opacity: 0,
+                        filter: "blur(4px)"
+                    }
+                ],
+                {
+                    duration: SEARCH_CLOSE_DURATION,
+                    easing: SEARCH_CLOSE_EASING,
+                    fill: "forwards"
+                }
+            );
+            searchBeamAnim = closeBeamAnim;
+            searchPopupAnim = closePopupAnim;
+
+            closePopupAnim.onfinish = () => {
+                if (searchPopupAnim !== closePopupAnim) return;
+                finishClose();
+            };
+        } else {
+            finishClose();
+        }
     };
 
     // 検索実行時などに即座に非表示にして入力文字をクリア
@@ -1779,6 +2149,9 @@ export function initBookmarkSystem(
         isLiquidSearchOpen = false;
         document.removeEventListener("pointerdown", onOutsideSearchPointerDown, true);
         searchDockBtn.classList.remove("is-active-search");
+        if (cleanupSearchSpark) {
+            cleanupSearchSpark();
+        }
         if (closeAnimTimer) {
             clearTimeout(closeAnimTimer);
             closeAnimTimer = null;
@@ -1801,6 +2174,10 @@ export function initBookmarkSystem(
 
     liquidInput.addEventListener("input", () => {
         renderLiquidSuggestions();
+        if (isLiquidSearchOpen) {
+            const layout = updatePopupOriginToSearchBtn();
+            updateSearchBeamGeometry(layout);
+        }
     });
 
     liquidInput.addEventListener("keydown", (e: KeyboardEvent) => {
@@ -1838,13 +2215,13 @@ export function initBookmarkSystem(
         }
         liquidInput.value = "";
         renderLiquidSuggestions();
-        updatePopupOriginToSearchBtn();
+        const layout = updatePopupOriginToSearchBtn();
 
         isLiquidSearchOpen = true;
         searchDockBtn.classList.add("is-active-search");
-        playSearchBounceAndSpark();
         searchPopupEl.classList.remove("is-closing");
         searchPopupEl.classList.add("is-open");
+        playSearchBounceAndSpark(layout);
         document.addEventListener("pointerdown", onOutsideSearchPointerDown, true);
 
         // モバイルでも即座にキーボードが立ち上がるよう同期フォーカス
@@ -2499,6 +2876,10 @@ export function initBookmarkSystem(
     window.addEventListener("resize", () => {
         if (customDockBottom !== null) {
             applyDockBottom(customDockBottom);
+        }
+        if (isLiquidSearchOpen) {
+            const layout = updatePopupOriginToSearchBtn();
+            updateSearchBeamGeometry(layout);
         }
     });
 
