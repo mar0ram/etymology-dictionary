@@ -4783,6 +4783,8 @@ function openBookmarkModal(
         color: "#f8fafc"
     });
 
+    let syncTabSlidersOnResize: (() => void) | null = null;
+
     // 現在ユーザーに見えている画面領域（Visual Viewport）の中央に常時合わせる
     const syncOverlayToViewport = (): void => {
         const vv = window.visualViewport;
@@ -4796,6 +4798,9 @@ function openBookmarkModal(
             overlay.style.left = "0";
             overlay.style.width = `${window.innerWidth}px`;
             overlay.style.height = `${window.innerHeight}px`;
+        }
+        if (syncTabSlidersOnResize) {
+            syncTabSlidersOnResize();
         }
     };
     syncOverlayToViewport();
@@ -4821,11 +4826,30 @@ function openBookmarkModal(
 
     const tabGroup = document.createElement("div");
     Object.assign(tabGroup.style, {
+        position: "relative",
         display: "flex",
         alignItems: "center",
         flexWrap: "nowrap",
         minWidth: "0",
         gap: "clamp(6px, 1.8vw, 8px)"
+    });
+
+    const mainTabSlider = document.createElement("div");
+    mainTabSlider.setAttribute("aria-hidden", "true");
+    Object.assign(mainTabSlider.style, {
+        position: "absolute",
+        top: "0",
+        left: "0",
+        borderRadius: "8px",
+        border: "1px solid #00b4cc",
+        backgroundColor: "rgba(0, 180, 204, 0.18)",
+        boxSizing: "border-box",
+        pointerEvents: "none",
+        zIndex: "0",
+        opacity: "0",
+        willChange: "transform, width, height",
+        transition:
+            "transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1)"
     });
 
     const listTabBtn = document.createElement("button");
@@ -4838,20 +4862,23 @@ function openBookmarkModal(
 
     const styleTab = (btn: HTMLButtonElement, active: boolean): void => {
         Object.assign(btn.style, {
+            position: "relative",
+            zIndex: "1",
             padding: "clamp(6px, 1.8vw, 8px) clamp(10px, 2.8vw, 14px)",
             fontSize: "clamp(12px, 3.3vw, 14px)",
             fontWeight: "700",
             lineHeight: "1.2",
             whiteSpace: "nowrap",
             borderRadius: "8px",
-            border: active ? "1px solid #00b4cc" : "1px solid transparent",
-            backgroundColor: active ? "rgba(0, 180, 204, 0.18)" : "transparent",
+            border: "1px solid transparent",
+            backgroundColor: "transparent",
             color: active ? "#38bdf8" : "#94a3b8",
             cursor: "pointer",
-            transition: "background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease"
+            transition: "color 0.2s ease"
         });
     };
 
+    tabGroup.appendChild(mainTabSlider);
     tabGroup.appendChild(listTabBtn);
     tabGroup.appendChild(cardTabBtn);
 
@@ -4897,7 +4924,7 @@ function openBookmarkModal(
     let listSortOrder: "newest" | "oldest" | "alpha" = "newest";
     let listFilterType: "all" | "word" | "idiom" | "weak" = "all";
     let listSearchQuery = "";
-    let isRedSheetMode = false;
+    let isRedSheetMode = true;
     const revealedRedSheetKeys = new Set<string>();
     let cardSource: "bookmarks" | "recent" | "related" =
         bookmarks.length > 0
@@ -4913,15 +4940,45 @@ function openBookmarkModal(
     let isCardFlipped = false;
     let cardResults = new Map<string, "known" | "again">();
     let isShowingResult = false;
+    let hasAnimatedCurrentResult = false;
     let isRetryRound = false;
     let hasShownSwipeHint = hasShownSwipeHintEver();
     let swipeHintInitialDelay = originEl ? 920 : 420;
     let toggleCardFlip: (() => void) | null = null;
-    let navigateCard: ((dir: "prev" | "next") => void) | null = null;
     let cancelModalWarp: (() => void) | null = null;
     let cancelSwipeHint: ((markAsShown?: boolean) => void) | null = null;
     let cancelResultParticles: (() => void) | null = null;
+    let syncListPillSliders: (() => void) | null = null;
     let isClosingModal = false;
+
+    const syncMainTabSlider = (animate: boolean): void => {
+        const targetBtn = activeTab === "list" ? listTabBtn : cardTabBtn;
+        const left = targetBtn.offsetLeft;
+        const top = targetBtn.offsetTop;
+        const width = targetBtn.offsetWidth;
+        const height = targetBtn.offsetHeight;
+        if (width <= 0 || height <= 0) return;
+
+        if (!animate) {
+            mainTabSlider.style.transition = "none";
+        }
+        mainTabSlider.style.width = `${width}px`;
+        mainTabSlider.style.height = `${height}px`;
+        mainTabSlider.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+        mainTabSlider.style.opacity = "1";
+        if (!animate) {
+            void mainTabSlider.offsetWidth;
+            mainTabSlider.style.transition =
+                "transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1)";
+        }
+    };
+
+    syncTabSlidersOnResize = () => {
+        syncMainTabSlider(false);
+        if (syncListPillSliders) {
+            syncListPillSliders();
+        }
+    };
 
     const finalizeCloseModal = (): void => {
         window.removeEventListener("keydown", handleModalKeydown);
@@ -5015,6 +5072,7 @@ function openBookmarkModal(
 
     // 一覧タブの描画
     const renderListView = (): void => {
+        syncListPillSliders = null;
         if (cancelResultParticles) {
             cancelResultParticles();
             cancelResultParticles = null;
@@ -5623,7 +5681,7 @@ function openBookmarkModal(
             redSheetBtn.classList.toggle("is-active", isRedSheetMode);
             redSheetBtn.setAttribute("aria-pressed", String(isRedSheetMode));
             redSheetBtn.innerHTML = isRedSheetMode
-                ? `<i class="fa-solid fa-eye-slash"></i><span>赤シート ON</span>`
+                ? `<i class="fa-solid fa-eye-slash"></i><span>赤シート</span>`
                 : `<i class="fa-solid fa-eye"></i><span>赤シート</span>`;
         };
         syncRedSheetBtn();
@@ -5645,11 +5703,13 @@ function openBookmarkModal(
 
         const createPillGroup = <T extends string>(
             items: { value: T; label: string }[],
-            current: T,
+            initialValue: T,
             onSelect: (val: T) => void
-        ): HTMLElement => {
+        ): { element: HTMLElement; syncSlider: (animate: boolean) => void } => {
+            let currentVal: T = initialValue;
             const group = document.createElement("div");
             Object.assign(group.style, {
+                position: "relative",
                 display: "inline-flex",
                 alignItems: "center",
                 gap: "3px",
@@ -5659,12 +5719,64 @@ function openBookmarkModal(
                 border: "1px solid #334155"
             });
 
+            const slider = document.createElement("div");
+            slider.setAttribute("aria-hidden", "true");
+            Object.assign(slider.style, {
+                position: "absolute",
+                top: "0",
+                left: "0",
+                borderRadius: "6px",
+                backgroundColor: "rgba(0, 180, 204, 0.24)",
+                pointerEvents: "none",
+                zIndex: "0",
+                opacity: "0",
+                willChange: "transform, width, height",
+                transition:
+                    "transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s cubic-bezier(0.22, 1, 0.36, 1), height 0.26s cubic-bezier(0.22, 1, 0.36, 1)"
+            });
+            group.appendChild(slider);
+
+            const btnMap = new Map<T, HTMLButtonElement>();
+
+            const syncSlider = (animate: boolean): void => {
+                const activeBtn = btnMap.get(currentVal);
+                if (!activeBtn) return;
+                const left = activeBtn.offsetLeft;
+                const top = activeBtn.offsetTop;
+                const width = activeBtn.offsetWidth;
+                const height = activeBtn.offsetHeight;
+                if (width <= 0 || height <= 0) return;
+
+                if (!animate) {
+                    slider.style.transition = "none";
+                }
+                slider.style.width = `${width}px`;
+                slider.style.height = `${height}px`;
+                slider.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+                slider.style.opacity = "1";
+                if (!animate) {
+                    void slider.offsetWidth;
+                    slider.style.transition =
+                        "transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s cubic-bezier(0.22, 1, 0.36, 1), height 0.26s cubic-bezier(0.22, 1, 0.36, 1)";
+                }
+            };
+
+            const updateButtonStyles = (): void => {
+                btnMap.forEach((btn, val) => {
+                    const active = val === currentVal;
+                    btn.style.fontWeight = active ? "700" : "600";
+                    btn.style.color = active ? "#38bdf8" : "#94a3b8";
+                });
+            };
+
             items.forEach(opt => {
-                const active = opt.value === current;
+                const active = opt.value === currentVal;
                 const btn = document.createElement("button");
                 btn.type = "button";
                 btn.textContent = opt.label;
                 Object.assign(btn.style, {
+                    position: "relative",
+                    zIndex: "1",
                     padding: "4px clamp(7px, 2vw, 10px)",
                     fontSize: "clamp(10.5px, 2.8vw, 11.5px)",
                     fontWeight: active ? "700" : "600",
@@ -5672,25 +5784,28 @@ function openBookmarkModal(
                     whiteSpace: "nowrap",
                     borderRadius: "6px",
                     border: "none",
-                    backgroundColor: active ? "rgba(0, 180, 204, 0.24)" : "transparent",
+                    backgroundColor: "transparent",
                     color: active ? "#38bdf8" : "#94a3b8",
                     cursor: "pointer",
-                    transition: "background-color 0.15s ease, color 0.15s ease"
+                    transition: "color 0.2s ease"
                 });
                 btn.addEventListener("click", (ev: MouseEvent) => {
                     ev.preventDefault();
                     ev.stopPropagation();
-                    if (opt.value !== current) {
-                        onSelect(opt.value);
-                    }
+                    if (opt.value === currentVal) return;
+                    currentVal = opt.value;
+                    updateButtonStyles();
+                    syncSlider(true);
+                    onSelect(opt.value);
                 });
+                btnMap.set(opt.value, btn);
                 group.appendChild(btn);
             });
 
-            return group;
+            return { element: group, syncSlider };
         };
 
-        const filterGroup = createPillGroup<"all" | "word" | "idiom" | "weak">(
+        const filterGroupObj = createPillGroup<"all" | "word" | "idiom" | "weak">(
             [
                 { value: "all", label: "すべて" },
                 { value: "word", label: "単語" },
@@ -5700,11 +5815,11 @@ function openBookmarkModal(
             listFilterType,
             val => {
                 listFilterType = val;
-                renderListView();
+                renderListRows();
             }
         );
 
-        const sortGroup = createPillGroup<"newest" | "oldest" | "alpha">(
+        const sortGroupObj = createPillGroup<"newest" | "oldest" | "alpha">(
             [
                 { value: "newest", label: "新しい順" },
                 { value: "oldest", label: "古い順" },
@@ -5713,13 +5828,21 @@ function openBookmarkModal(
             listSortOrder,
             val => {
                 listSortOrder = val;
-                renderListView();
+                renderListRows();
             }
         );
 
-        filterSortBar.appendChild(filterGroup);
-        filterSortBar.appendChild(sortGroup);
+        filterSortBar.appendChild(filterGroupObj.element);
+        filterSortBar.appendChild(sortGroupObj.element);
         bodyArea.appendChild(filterSortBar);
+
+        const syncBothPillSliders = (): void => {
+            filterGroupObj.syncSlider(false);
+            sortGroupObj.syncSlider(false);
+        };
+        syncBothPillSliders();
+        requestAnimationFrame(syncBothPillSliders);
+        syncListPillSliders = syncBothPillSliders;
 
         const listEl = document.createElement("div");
         Object.assign(listEl.style, {
@@ -6000,11 +6123,13 @@ function openBookmarkModal(
         isCardFlipped = false;
         cardResults.clear();
         isShowingResult = false;
+        hasAnimatedCurrentResult = false;
         isRetryRound = retryMode;
     };
 
     // フラッシュカード演習タブの描画
     const renderCardView = (): void => {
+        syncListPillSliders = null;
         stopSharedAudio();
         if (cancelResultParticles) {
             cancelResultParticles();
@@ -6259,8 +6384,8 @@ function openBookmarkModal(
 
         const dirDropdown = createCustomDropdown<"en-to-ja" | "ja-to-en">(
             [
-                { value: "en-to-ja", label: "英語→日本語" },
-                { value: "ja-to-en", label: "日本語→英語" }
+                { value: "en-to-ja", label: "英→日" },
+                { value: "ja-to-en", label: "日→英" }
             ],
             cardDirection,
             newVal => {
@@ -6334,6 +6459,7 @@ function openBookmarkModal(
             cardResults.clear();
             const wasShowingResult = isShowingResult;
             isShowingResult = false;
+            hasAnimatedCurrentResult = false;
 
             // シャッフルアイコンの360度回転フィードバック
             shuffleIcon.style.transition = "transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)";
@@ -6357,7 +6483,6 @@ function openBookmarkModal(
 
         if (deck.length === 0) {
             toggleCardFlip = null;
-            navigateCard = null;
             const emptyBox = document.createElement("div");
             Object.assign(emptyBox.style, {
                 textAlign: "center",
@@ -6769,7 +6894,8 @@ function openBookmarkModal(
         // 1周完了時のリザルト画面
         if (isShowingResult) {
             toggleCardFlip = null;
-            navigateCard = null;
+            const shouldAnimateResult = !hasAnimatedCurrentResult;
+            hasAnimatedCurrentResult = true;
 
             const totalCount = deck.length;
             const knownCount = deck.filter(
@@ -6839,7 +6965,7 @@ function openBookmarkModal(
                 flexDirection: "column",
                 gap: "8px",
                 width: "100%",
-                maxWidth: "360px",
+                maxWidth: "420px",
                 marginTop: "2px"
             });
 
@@ -6868,22 +6994,25 @@ function openBookmarkModal(
             const subBtnRow = document.createElement("div");
             Object.assign(subBtnRow.style, {
                 display: "flex",
-                gap: "8px",
+                flexWrap: "nowrap",
+                gap: "6px",
                 width: "100%"
             });
 
             const restartAllBtn = document.createElement("button");
             restartAllBtn.type = "button";
-            restartAllBtn.textContent = "全問もう一度";
+            restartAllBtn.textContent = "最初から";
             Object.assign(restartAllBtn.style, {
                 flex: "1 1 0",
-                padding: "9px 10px",
+                minWidth: "0",
+                padding: "9px clamp(6px, 1.8vw, 10px)",
                 borderRadius: "10px",
                 border: "1px solid #475569",
                 backgroundColor: "#1e293b",
                 color: "#f8fafc",
-                fontSize: "clamp(12px, 3.2vw, 13px)",
+                fontSize: "clamp(11px, 3vw, 13px)",
                 fontWeight: "600",
+                whiteSpace: "nowrap",
                 cursor: "pointer"
             });
             restartAllBtn.addEventListener("click", () => {
@@ -6895,14 +7024,16 @@ function openBookmarkModal(
             shuffleRestartBtn.type = "button";
             shuffleRestartBtn.textContent = "シャッフル再挑戦";
             Object.assign(shuffleRestartBtn.style, {
-                flex: "1 1 0",
-                padding: "9px 10px",
+                flex: "1.35 1 0",
+                minWidth: "0",
+                padding: "9px clamp(6px, 1.8vw, 10px)",
                 borderRadius: "10px",
                 border: "1px solid rgba(56, 189, 248, 0.55)",
                 backgroundColor: "rgba(0, 180, 204, 0.20)",
                 color: "#7dd3fc",
-                fontSize: "clamp(12px, 3.2vw, 13px)",
+                fontSize: "clamp(11px, 3vw, 13px)",
                 fontWeight: "700",
+                whiteSpace: "nowrap",
                 cursor: "pointer"
             });
             shuffleRestartBtn.addEventListener("click", () => {
@@ -6914,8 +7045,29 @@ function openBookmarkModal(
                 renderCardView();
             });
 
+            const finishBtn = document.createElement("button");
+            finishBtn.type = "button";
+            finishBtn.textContent = "終了";
+            Object.assign(finishBtn.style, {
+                flex: "1 1 0",
+                minWidth: "0",
+                padding: "9px clamp(6px, 1.8vw, 10px)",
+                borderRadius: "10px",
+                border: "1px solid #475569",
+                backgroundColor: "rgba(30, 41, 59, 0.75)",
+                color: "#cbd5e1",
+                fontSize: "clamp(11px, 3vw, 13px)",
+                fontWeight: "600",
+                whiteSpace: "nowrap",
+                cursor: "pointer"
+            });
+            finishBtn.addEventListener("click", () => {
+                closeModal(false);
+            });
+
             subBtnRow.appendChild(restartAllBtn);
             subBtnRow.appendChild(shuffleRestartBtn);
+            subBtnRow.appendChild(finishBtn);
             actionsWrap.appendChild(subBtnRow);
 
             resultCard.appendChild(heading);
@@ -6924,13 +7076,13 @@ function openBookmarkModal(
             resultCard.appendChild(actionsWrap);
             bodyArea.appendChild(resultCard);
 
-            // スコアリングの滑らかな伸長＆控えめな祝福パーティクル
+            // スコアリングの滑らかな伸長＆控えめな祝福パーティクル（同一リザルト表示中の再描画では再発火しない）
             const ringFg = ringWrap.querySelector<SVGCircleElement>(".fc-res-ring-fg");
             const particleNodes: HTMLElement[] = [];
             const particleAnims: Animation[] = [];
             let particleTimer: ReturnType<typeof setTimeout> | null = null;
 
-            if (ringFg && typeof ringFg.animate === "function") {
+            if (shouldAnimateResult && ringFg && typeof ringFg.animate === "function") {
                 const ringAnim = ringFg.animate(
                     [
                         { strokeDashoffset: circumference },
@@ -6947,7 +7099,7 @@ function openBookmarkModal(
                 ringFg.setAttribute("stroke-dashoffset", targetOffset.toFixed(2));
             }
 
-            if (typeof resultCard.animate === "function") {
+            if (shouldAnimateResult && typeof resultCard.animate === "function") {
                 const sparkColors =
                     accuracy === 100
                         ? ["#fbbf24", "#fde68a", "#34d399", "#38bdf8", "#ffffff"]
@@ -7123,6 +7275,44 @@ function openBookmarkModal(
                 return btn;
             };
 
+            const createCardDictBtn = (isFront: boolean): HTMLButtonElement => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.textContent = "辞書ページへ";
+                Object.assign(btn.style, {
+                    marginTop: isFront ? "16px" : "8px",
+                    padding: isFront ? "7px 16px" : "6px 14px",
+                    fontSize: isFront ? "clamp(12px, 3.2vw, 13.5px)" : "clamp(11.5px, 3vw, 12.5px)",
+                    fontWeight: "600",
+                    lineHeight: "1.2",
+                    whiteSpace: "nowrap",
+                    flexShrink: "0",
+                    backgroundColor: "rgba(0, 180, 204, 0.18)",
+                    color: "#38bdf8",
+                    border: "1px solid #00b4cc",
+                    borderRadius: "8px",
+                    cursor: "pointer",
+                    transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+                });
+                btn.addEventListener("pointerdown", (ev: PointerEvent) => {
+                    ev.stopPropagation();
+                });
+                btn.addEventListener(
+                    "touchstart",
+                    (ev: TouchEvent) => {
+                        ev.stopPropagation();
+                    },
+                    { passive: true }
+                );
+                btn.addEventListener("click", (ev: MouseEvent) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    closeModal();
+                    onSelectWord(cardData.searchValue);
+                });
+                return btn;
+            };
+
             const appendFaceBadges = (faceEl: HTMLElement, isBackFace: boolean): void => {
                 const badge = document.createElement("div");
                 Object.assign(badge.style, {
@@ -7193,6 +7383,7 @@ function openBookmarkModal(
 
                 frontAudioBtn = createCardAudioBtn(true);
                 frontContentWrap.appendChild(frontAudioBtn);
+                frontContentWrap.appendChild(createCardDictBtn(true));
             } else {
                 // ⑤ 日本語→英語のとき、カード表面は単語の意味のみを表示（下のヒント部分は削除）
                 const meaningTitle = document.createElement("div");
@@ -7286,6 +7477,7 @@ function openBookmarkModal(
                 mlScrollBox.innerHTML = cardData.mlHtml;
                 backContentWrap.appendChild(mlScrollBox);
             }
+            backContentWrap.appendChild(createCardDictBtn(false));
             backFace.appendChild(backContentWrap);
 
             cardFlipInner.appendChild(frontFace);
@@ -7438,7 +7630,6 @@ function openBookmarkModal(
                 newCardEl.style.transform = "";
             }, 390);
         };
-        navigateCard = dir => slideToCard(dir);
 
         // モバイルでの左右スワイプ操作（縦スクロールと競合しないよう方向をロック判定）
         let swipeStartX = 0;
@@ -7926,6 +8117,7 @@ function openBookmarkModal(
             if (currentCardIndex >= deck.length - 1) {
                 clearPendingCardAnimations();
                 isShowingResult = true;
+                hasAnimatedCurrentResult = false;
                 renderCardView();
             } else {
                 slideToCard("next");
@@ -7938,82 +8130,6 @@ function openBookmarkModal(
         judgeBar.appendChild(againBtn);
         judgeBar.appendChild(knownBtn);
         bodyArea.appendChild(judgeBar);
-
-        // ①・② 下部ナビゲーションボタン（prev / 辞書ページへ / next・折り返し防止）
-        const navBar = document.createElement("div");
-        Object.assign(navBar.style, {
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            marginTop: "10px",
-            gap: "8px",
-            flexWrap: "nowrap"
-        });
-
-        const prevBtn = document.createElement("button");
-        prevBtn.type = "button";
-        prevBtn.textContent = "prev";
-        Object.assign(prevBtn.style, {
-            padding: "9px clamp(12px, 3vw, 18px)",
-            fontSize: "clamp(12px, 3.5vw, 15px)",
-            whiteSpace: "nowrap",
-            flexShrink: "0",
-            backgroundColor: "#1e293b",
-            color: "#f8fafc",
-            border: "1px solid #334155",
-            borderRadius: "8px",
-            cursor: "pointer",
-            fontWeight: "600"
-        });
-        prevBtn.addEventListener("click", () => {
-            slideToCard("prev");
-        });
-
-        const openDictBtn = document.createElement("button");
-        openDictBtn.type = "button";
-        openDictBtn.textContent = "辞書ページへ";
-        Object.assign(openDictBtn.style, {
-            padding: "9px clamp(12px, 3vw, 18px)",
-            fontSize: "clamp(12px, 3.5vw, 15px)",
-            whiteSpace: "nowrap",
-            flexShrink: "0",
-            backgroundColor: "rgba(0, 180, 204, 0.18)",
-            color: "#38bdf8",
-            border: "1px solid #00b4cc",
-            borderRadius: "8px",
-            cursor: "pointer",
-            fontWeight: "600"
-        });
-        openDictBtn.addEventListener("click", () => {
-            const targetCard = deck[currentCardIndex];
-            if (!targetCard) return;
-            closeModal();
-            onSelectWord(targetCard.searchValue);
-        });
-
-        const nextBtn = document.createElement("button");
-        nextBtn.type = "button";
-        nextBtn.textContent = "next";
-        Object.assign(nextBtn.style, {
-            padding: "9px clamp(12px, 3vw, 18px)",
-            fontSize: "clamp(12px, 3.5vw, 15px)",
-            whiteSpace: "nowrap",
-            flexShrink: "0",
-            backgroundColor: "#1e293b",
-            color: "#f8fafc",
-            border: "1px solid #334155",
-            borderRadius: "8px",
-            cursor: "pointer",
-            fontWeight: "600"
-        });
-        nextBtn.addEventListener("click", () => {
-            slideToCard("next");
-        });
-
-        navBar.appendChild(prevBtn);
-        navBar.appendChild(openDictBtn);
-        navBar.appendChild(nextBtn);
-        bodyArea.appendChild(navBar);
     };
 
     const handleModalKeydown = (e: KeyboardEvent): void => {
@@ -8022,7 +8138,7 @@ function openBookmarkModal(
             closeModal();
             return;
         }
-        if (activeTab !== "card" || deck.length === 0) return;
+        if (activeTab !== "card" || deck.length === 0 || isShowingResult) return;
 
         if (e.key === " " || e.key === "Enter") {
             e.preventDefault();
@@ -8032,30 +8148,13 @@ function openBookmarkModal(
                 isCardFlipped = !isCardFlipped;
                 renderCardView();
             }
-        } else if (e.key === "ArrowRight") {
-            e.preventDefault();
-            if (navigateCard) {
-                navigateCard("next");
-            } else {
-                currentCardIndex = (currentCardIndex + 1) % deck.length;
-                isCardFlipped = false;
-                renderCardView();
-            }
-        } else if (e.key === "ArrowLeft") {
-            e.preventDefault();
-            if (navigateCard) {
-                navigateCard("prev");
-            } else {
-                currentCardIndex = (currentCardIndex - 1 + deck.length) % deck.length;
-                isCardFlipped = false;
-                renderCardView();
-            }
         }
     };
 
     window.addEventListener("keydown", handleModalKeydown);
 
     listTabBtn.addEventListener("click", () => {
+        if (activeTab === "list") return;
         stopSharedAudio();
         if (cancelModalWarp) {
             cancelModalWarp();
@@ -8066,9 +8165,11 @@ function openBookmarkModal(
             cancelSwipeHint = null;
         }
         activeTab = "list";
+        syncMainTabSlider(true);
         renderListView();
     });
     cardTabBtn.addEventListener("click", () => {
+        if (activeTab === "card") return;
         stopSharedAudio();
         if (cancelModalWarp) {
             cancelModalWarp();
@@ -8080,6 +8181,7 @@ function openBookmarkModal(
         }
         swipeHintInitialDelay = 420;
         activeTab = "card";
+        syncMainTabSlider(true);
         rebuildDeck();
         renderCardView();
     });
@@ -8090,6 +8192,8 @@ function openBookmarkModal(
     } else {
         renderListView();
     }
+    syncMainTabSlider(false);
+    requestAnimationFrame(() => syncMainTabSlider(false));
 
     // 単語帳（「★ 保存一覧」）を開いた場合：スローのエレガント・カスケード（シート浮上＆カード連鎖表示）
     if (initialTab === "list" && typeof panelWrap.animate === "function") {
