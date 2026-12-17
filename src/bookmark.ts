@@ -1784,9 +1784,9 @@ export function initBookmarkSystem(
                 transform-origin: right center;
             }
             .liquid-glass-dock.is-expanded {
-                width: calc(100% - max(var(--dock-edge-x), env(safe-area-inset-left, 0px)) - max(var(--dock-edge-x), env(safe-area-inset-right, 0px)));
+                width: min(520px, calc(100% - max(var(--dock-edge-x), env(safe-area-inset-left, 0px)) - max(var(--dock-edge-x), env(safe-area-inset-right, 0px))));
                 height: clamp(50px, 8.2vw, 68px);
-                max-width: calc(100% - max(var(--dock-edge-x), env(safe-area-inset-left, 0px)) - max(var(--dock-edge-x), env(safe-area-inset-right, 0px)));
+                max-width: min(520px, calc(100% - max(var(--dock-edge-x), env(safe-area-inset-left, 0px)) - max(var(--dock-edge-x), env(safe-area-inset-right, 0px))));
                 justify-content: flex-start;
                 gap: clamp(4px, 1.4vw, 12px);
                 padding: clamp(5px, 1vw, 7px) clamp(7px, 1.6vw, 14px) clamp(5px, 1vw, 7px) clamp(6px, 1.3vw, 10px);
@@ -7087,23 +7087,15 @@ function openBookmarkModal(
                 .flashcard-swipe-stage {
                     position: relative;
                     width: min(220px, 76%);
-                    height: 84px;
+                    height: 54px;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                 }
-                .flashcard-swipe-trail-svg {
-                    position: absolute;
-                    top: 0;
-                    left: 0;
-                    width: 100%;
-                    height: 28px;
-                    overflow: visible;
-                }
                 .flashcard-swipe-hand {
                     position: absolute;
                     left: 50%;
-                    top: 34px;
+                    top: 2px;
                     width: 48px;
                     height: 48px;
                     margin-left: -24px;
@@ -8454,33 +8446,6 @@ function openBookmarkModal(
                 const stage = document.createElement("div");
                 stage.className = "flashcard-swipe-stage";
 
-                const svgNs = "http://www.w3.org/2000/svg";
-                const trailSvg = document.createElementNS(svgNs, "svg");
-                trailSvg.setAttribute("class", "flashcard-swipe-trail-svg");
-                trailSvg.setAttribute("viewBox", "0 0 220 28");
-                trailSvg.innerHTML = `
-                    <defs>
-                        <linearGradient id="fcSwipeLeftGrad" gradientUnits="userSpaceOnUse" x1="176" y1="14" x2="44" y2="14">
-                            <stop offset="0%" stop-color="rgba(56, 189, 248, 0.25)" />
-                            <stop offset="55%" stop-color="rgba(56, 189, 248, 0.88)" />
-                            <stop offset="100%" stop-color="rgba(224, 242, 254, 1)" />
-                        </linearGradient>
-                        <linearGradient id="fcSwipeRightGrad" gradientUnits="userSpaceOnUse" x1="44" y1="14" x2="176" y2="14">
-                            <stop offset="0%" stop-color="rgba(56, 189, 248, 0.25)" />
-                            <stop offset="55%" stop-color="rgba(56, 189, 248, 0.88)" />
-                            <stop offset="100%" stop-color="rgba(224, 242, 254, 1)" />
-                        </linearGradient>
-                    </defs>
-                    <g class="fc-left-arrow-group" opacity="0">
-                        <path d="M 176 14 L 44 14" fill="none" stroke="url(#fcSwipeLeftGrad)" stroke-width="3" stroke-linecap="round" />
-                        <path d="M 54 6 L 42 14 L 54 22" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-                    </g>
-                    <g class="fc-right-arrow-group" opacity="0">
-                        <path d="M 44 14 L 176 14" fill="none" stroke="url(#fcSwipeRightGrad)" stroke-width="3" stroke-linecap="round" />
-                        <path d="M 166 6 L 178 14 L 166 22" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-                    </g>
-                `;
-
                 const handBadge = document.createElement("div");
                 handBadge.className = "flashcard-swipe-hand";
                 const handIcon = document.createElement("i");
@@ -8491,7 +8456,6 @@ function openBookmarkModal(
                 hintPill.className = "flashcard-swipe-hint-pill";
                 hintPill.textContent = "← 左右にスワイプで切替 →";
 
-                stage.appendChild(trailSvg);
                 stage.appendChild(handBadge);
                 layer.appendChild(stage);
                 layer.appendChild(hintPill);
@@ -8517,40 +8481,6 @@ function openBookmarkModal(
                     }
                 );
                 hintAnims.push(handAnim);
-
-                const leftArrowGroup = trailSvg.querySelector<SVGGElement>(".fc-left-arrow-group");
-                const rightArrowGroup = trailSvg.querySelector<SVGGElement>(".fc-right-arrow-group");
-
-                if (leftArrowGroup) {
-                    hintAnims.push(
-                        leftArrowGroup.animate(
-                            [
-                                { opacity: 0 },
-                                { opacity: 0, offset: 0.05 },
-                                { opacity: 1, offset: 0.10 },
-                                { opacity: 1, offset: 0.44 },
-                                { opacity: 0, offset: 0.50 },
-                                { opacity: 0 }
-                            ],
-                            { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
-                        )
-                    );
-                }
-                if (rightArrowGroup) {
-                    hintAnims.push(
-                        rightArrowGroup.animate(
-                            [
-                                { opacity: 0 },
-                                { opacity: 0, offset: 0.50 },
-                                { opacity: 1, offset: 0.54 },
-                                { opacity: 1, offset: 0.88 },
-                                { opacity: 0, offset: 0.96 },
-                                { opacity: 0 }
-                            ],
-                            { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
-                        )
-                    );
-                }
 
                 const pillAnim = hintPill.animate(
                     [
