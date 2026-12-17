@@ -4515,10 +4515,10 @@ function openBookmarkModal(
                     position: absolute;
                     left: 50%;
                     top: 50%;
-                    width: 34px;
-                    height: 34px;
-                    margin-left: -17px;
-                    margin-top: -17px;
+                    width: 48px;
+                    height: 48px;
+                    margin-left: -24px;
+                    margin-top: -24px;
                     border-radius: 9999px;
                     background: radial-gradient(circle, rgba(56, 189, 248, 0.34) 0%, rgba(15, 23, 42, 0.72) 72%);
                     border: 1.5px solid rgba(125, 211, 252, 0.85);
@@ -4529,7 +4529,7 @@ function openBookmarkModal(
                     align-items: center;
                     justify-content: center;
                     color: #f0f9ff;
-                    font-size: 16px;
+                    font-size: 24px;
                     opacity: 0;
                     will-change: transform, opacity;
                 }
@@ -5258,10 +5258,10 @@ function openBookmarkModal(
                             <stop offset="100%" stop-color="rgba(224, 242, 254, 1)" />
                         </linearGradient>
                     </defs>
-                    <path class="fc-trail-left" d="M 176 42 Q 110 12 44 42" fill="none" stroke="url(#fcSwipeLeftGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="165" stroke-dashoffset="165" opacity="0" />
-                    <path class="fc-arrow-left" d="M 52 34 L 42 42 L 54 46" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0" />
-                    <path class="fc-trail-right" d="M 50 44 Q 110 20 170 44" fill="none" stroke="url(#fcSwipeRightGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="155" stroke-dashoffset="155" opacity="0" />
-                    <path class="fc-arrow-right" d="M 160 36 L 172 44 L 159 48" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0" />
+                    <path class="fc-trail-left" d="M 176 34 L 44 34" fill="none" stroke="url(#fcSwipeLeftGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="136" stroke-dashoffset="136" opacity="0" />
+                    <path class="fc-arrow-left" d="M 54 26 L 42 34 L 54 42" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0" />
+                    <path class="fc-trail-right" d="M 44 34 L 176 34" fill="none" stroke="url(#fcSwipeRightGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="136" stroke-dashoffset="136" opacity="0" />
+                    <path class="fc-arrow-right" d="M 166 26 L 178 34 L 166 42" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0" />
                 `;
 
                 const handBadge = document.createElement("div");
@@ -5281,42 +5281,21 @@ function openBookmarkModal(
                 cardViewport.appendChild(layer);
                 hintLayerEl = layer;
 
-                const SWIPE_MOTION_DURATION = 2600;
-                const HINT_TOTAL_DURATION = 3400;
-                const cardEl = activeCardObj.element;
-
-                // 1枚目のカード本体もハンドのスワイプに合わせて左右に軽く揺らす
-                const cardNudgeAnim = cardEl.animate(
-                    [
-                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)" },
-                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.12 },
-                        { transform: "translate3d(-34px, 0, 0) rotateZ(-1.4deg)", offset: 0.42 },
-                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.56 },
-                        { transform: "translate3d(26px, 0, 0) rotateZ(1.1deg)", offset: 0.82 },
-                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.94 },
-                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)" }
-                    ],
-                    {
-                        duration: SWIPE_MOTION_DURATION,
-                        easing: "cubic-bezier(0.22, 1, 0.36, 1)"
-                    }
-                );
-                hintAnims.push(cardNudgeAnim);
+                const SWIPE_MOTION_DURATION = 3800;
+                const HINT_TOTAL_DURATION = 4600;
 
                 const handAnim = handBadge.animate(
                     [
-                        { transform: "translate3d(66px, 8px, 0) scale(0.75) rotate(6deg)", opacity: 0 },
-                        { transform: "translate3d(66px, 8px, 0) scale(1) rotate(0deg)", opacity: 1, offset: 0.10 },
-                        { transform: "translate3d(0px, -11px, 0) scale(0.95) rotate(-10deg)", opacity: 1, offset: 0.26 },
-                        { transform: "translate3d(-66px, 8px, 0) scale(0.92) rotate(-14deg)", opacity: 1, offset: 0.42 },
-                        { transform: "translate3d(-58px, 10px, 0) scale(0.96) rotate(-6deg)", opacity: 1, offset: 0.54 },
-                        { transform: "translate3d(0px, -7px, 0) scale(0.95) rotate(8deg)", opacity: 1, offset: 0.69 },
-                        { transform: "translate3d(58px, 10px, 0) scale(0.94) rotate(12deg)", opacity: 1, offset: 0.84 },
-                        { transform: "translate3d(58px, 10px, 0) scale(0.84) rotate(8deg)", opacity: 0 }
+                        { transform: "translate3d(66px, 0, 0) scale(0.8)", opacity: 0 },
+                        { transform: "translate3d(66px, 0, 0) scale(1)", opacity: 1, offset: 0.10 },
+                        { transform: "translate3d(-66px, 0, 0) scale(1)", opacity: 1, offset: 0.44 },
+                        { transform: "translate3d(-66px, 0, 0) scale(1)", opacity: 1, offset: 0.54 },
+                        { transform: "translate3d(66px, 0, 0) scale(1)", opacity: 1, offset: 0.88 },
+                        { transform: "translate3d(66px, 0, 0) scale(0.88)", opacity: 0 }
                     ],
                     {
                         duration: SWIPE_MOTION_DURATION,
-                        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                        easing: "ease-in-out",
                         fill: "forwards"
                     }
                 );
@@ -5331,13 +5310,13 @@ function openBookmarkModal(
                     hintAnims.push(
                         trailLeft.animate(
                             [
-                                { strokeDashoffset: 165, opacity: 0 },
-                                { strokeDashoffset: 165, opacity: 0.9, offset: 0.10 },
-                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.42 },
-                                { strokeDashoffset: 0, opacity: 0, offset: 0.58 },
+                                { strokeDashoffset: 136, opacity: 0 },
+                                { strokeDashoffset: 136, opacity: 0.9, offset: 0.10 },
+                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.44 },
+                                { strokeDashoffset: 0, opacity: 0, offset: 0.54 },
                                 { strokeDashoffset: 0, opacity: 0 }
                             ],
-                            { duration: SWIPE_MOTION_DURATION, easing: "ease-out", fill: "forwards" }
+                            { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
                         )
                     );
                 }
@@ -5346,12 +5325,12 @@ function openBookmarkModal(
                         arrowLeft.animate(
                             [
                                 { opacity: 0 },
-                                { opacity: 0, offset: 0.34 },
-                                { opacity: 1, offset: 0.42 },
-                                { opacity: 0, offset: 0.58 },
+                                { opacity: 0, offset: 0.36 },
+                                { opacity: 1, offset: 0.44 },
+                                { opacity: 0, offset: 0.54 },
                                 { opacity: 0 }
                             ],
-                            { duration: SWIPE_MOTION_DURATION, easing: "ease-out", fill: "forwards" }
+                            { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
                         )
                     );
                 }
@@ -5359,13 +5338,13 @@ function openBookmarkModal(
                     hintAnims.push(
                         trailRight.animate(
                             [
-                                { strokeDashoffset: 155, opacity: 0 },
-                                { strokeDashoffset: 155, opacity: 0, offset: 0.52 },
-                                { strokeDashoffset: 155, opacity: 0.9, offset: 0.54 },
-                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.84 },
+                                { strokeDashoffset: 136, opacity: 0 },
+                                { strokeDashoffset: 136, opacity: 0, offset: 0.52 },
+                                { strokeDashoffset: 136, opacity: 0.9, offset: 0.54 },
+                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.88 },
                                 { strokeDashoffset: 0, opacity: 0 }
                             ],
-                            { duration: SWIPE_MOTION_DURATION, easing: "ease-out", fill: "forwards" }
+                            { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
                         )
                     );
                 }
@@ -5374,11 +5353,11 @@ function openBookmarkModal(
                         arrowRight.animate(
                             [
                                 { opacity: 0 },
-                                { opacity: 0, offset: 0.76 },
-                                { opacity: 1, offset: 0.84 },
+                                { opacity: 0, offset: 0.80 },
+                                { opacity: 1, offset: 0.88 },
                                 { opacity: 0 }
                             ],
-                            { duration: SWIPE_MOTION_DURATION, easing: "ease-out", fill: "forwards" }
+                            { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
                         )
                     );
                 }
@@ -5387,7 +5366,7 @@ function openBookmarkModal(
                     [
                         { transform: "translate3d(0, 6px, 0)", opacity: 0 },
                         { transform: "translate3d(0, 0, 0)", opacity: 1, offset: 0.08 },
-                        { transform: "translate3d(0, 0, 0)", opacity: 1, offset: 0.84 },
+                        { transform: "translate3d(0, 0, 0)", opacity: 1, offset: 0.86 },
                         { transform: "translate3d(0, -4px, 0)", opacity: 0 }
                     ],
                     { duration: HINT_TOTAL_DURATION, easing: "ease-out", fill: "forwards" }
