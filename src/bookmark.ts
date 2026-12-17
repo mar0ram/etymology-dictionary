@@ -1151,91 +1151,158 @@ function getCurrentRelatedCards(data: DictionaryData): FlashcardData[] {
             return a.localeCompare(b);
         });
 
-    const resolveToken = (rawToken: string): { entry: DictionaryEntry; isIdiom: boolean } | null => {
-        const stripped = rawToken.replace(/<[^>]+>/g, " ").trim();
-        if (!stripped || /\.(png|jpe?g|webp|gif|svg)$/i.test(stripped)) return null;
+    const resolveDictionaryEntry = (
+        word: string,
+        numStr: string
+    ): { entry: DictionaryEntry; isIdiom: boolean } | null => {
+        const lowerWord = word.trim().toLowerCase();
+        if (!lowerWord) return null;
 
-        if (/^[0-9]+$/.test(stripped)) {
-            if (currentDockIsNumber) {
-                const ie = idiomByNum.get(stripped);
-                if (ie) return { entry: ie, isIdiom: true };
-                const we = wordByNum.get(stripped);
-                if (we) return { entry: we, isIdiom: false };
-            } else {
-                const we = wordByNum.get(stripped);
-                if (we) return { entry: we, isIdiom: false };
-                const ie = idiomByNum.get(stripped);
-                if (ie) return { entry: ie, isIdiom: true };
+        if (numStr) {
+            const weByNum = wordByNum.get(numStr);
+            if (weByNum && weByNum.word && String(weByNum.word).trim().toLowerCase() === lowerWord) {
+                return { entry: weByNum, isIdiom: false };
             }
-            return null;
+            const ieByNum = idiomByNum.get(numStr);
+            if (ieByNum && ieByNum.word && String(ieByNum.word).trim().toLowerCase() === lowerWord) {
+                return { entry: ieByNum, isIdiom: true };
+            }
         }
 
-        const directLower = stripped.toLowerCase();
-        const directWord = wordByLower.get(directLower);
-        if (directWord) return { entry: directWord, isIdiom: false };
-        const directIdiom = idiomByLower.get(directLower);
-        if (directIdiom) return { entry: directIdiom, isIdiom: true };
-
-        const cleaned = stripped
-            .replace(/^\d+\s*\.\s*/, "")
-            .replace(/[（(][^）)]*[）)]/g, "")
-            .replace(/[：:].*$/, "")
-            .trim()
-            .toLowerCase();
-        if (!cleaned) return null;
-
-        const cleanedWord = wordByLower.get(cleaned);
-        if (cleanedWord) return { entry: cleanedWord, isIdiom: false };
-        const cleanedIdiom = idiomByLower.get(cleaned);
-        if (cleanedIdiom) return { entry: cleanedIdiom, isIdiom: true };
+        const we = wordByLower.get(lowerWord);
+        if (we) return { entry: we, isIdiom: false };
+        const ie = idiomByLower.get(lowerWord);
+        if (ie) return { entry: ie, isIdiom: true };
 
         return null;
+    };
+
+    const extractMlHtmlFromRaw = (fixedText: string, headWord: string): string => {
+        const nl2br = createFormatter(headWord.toLowerCase(), data.words || []);
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = nl2br(fixedText);
+
+        tempDiv.querySelectorAll(".sample_image, .related_image, img").forEach(imgEl => {
+            const next = imgEl.nextElementSibling;
+            if (next && next.tagName === "BR") {
+                next.remove();
+            }
+            imgEl.remove();
+        });
+
+        const mlEls = Array.from(tempDiv.querySelectorAll<HTMLElement>(".ml")).filter(
+            el => !el.parentElement?.closest(".ml")
+        );
+        return mlEls
+            .map(el => el.innerHTML.trim())
+            .filter(Boolean)
+            .join("<br><br>");
     };
 
     const seenKeys = new Set<string>();
     const cards: FlashcardData[] = [];
 
-    const processRawValue = (val: unknown): void => {
-        if (val === null || val === undefined) return;
-        if (Array.isArray(val)) {
-            val.forEach(processRawValue);
-            return;
+    relatedKeys.forEach(k => {
+        const rawVal = currentDockEntry![k];
+        if (rawVal === null || rawVal === undefined) return;
+        const rawText = String(rawVal).trim();
+        if (!rawText) return;
+
+        const fixedText = rawText.replace(
+            /<\/span>(\r?\n)?<span class="ml">/g,
+            '</b></span>$1<span class="ml">'
+        );
+
+        // 1. <span class="w">...</span> または .ml 以前の【...】から「番号.単語：意味」を抽出
+        const headerCandidates: string[] = [];
+        const wMatches = [...fixedText.matchAll(/<span class="w">([\s\S]*?)<\/span>/g)];
+        wMatches.forEach(m => {
+            const inner = m[1]
+                .replace(/<[^>]+>/g, "")
+                .replace(/^[\s【]+|[\s】]+$/g, "")
+                .trim();
+            if (inner) headerCandidates.push(inner);
+        });
+
+        if (headerCandidates.length === 0) {
+            const beforeMl = fixedText.replace(/<span class="ml">[\s\S]*/g, "");
+            const bracketMatches = [...beforeMl.matchAll(/【([^】]+)】/g)];
+            bracketMatches.forEach(m => {
+                const inner = m[1].replace(/<[^>]+>/g, "").trim();
+                if (inner) headerCandidates.push(inner);
+            });
         }
-        const str = String(val).trim();
-        if (!str || /<img\b/i.test(str)) return;
 
-        const tokens = str
-            .split(/[\r\n,，、;]+/)
-            .map(t => t.trim())
-            .filter(Boolean);
+        headerCandidates.forEach(headerText => {
+            const colonIdx = headerText.search(/[：:]/);
+            if (colonIdx < 0) return;
 
-        tokens.forEach(token => {
-            const resolved = resolveToken(token);
-            if (!resolved || !resolved.entry.word) return;
+            const leftPart = headerText.slice(0, colonIdx).trim();
+            const rightPart = headerText.slice(colonIdx + 1).trim();
 
-            const w = String(resolved.entry.word).trim();
-            const n =
-                resolved.entry.num !== undefined && resolved.entry.num !== ""
+            const numWordMatch = leftPart.match(/^(?:(\d+)\s*\.\s*)?(.+)$/);
+            if (!numWordMatch) return;
+
+            const parsedNum = (numWordMatch[1] || "").trim();
+            const parsedWord = numWordMatch[2]
+                .replace(/[（(][^）)]*[）)]/g, "")
+                .trim();
+
+            if (!parsedWord || !/[a-zA-Z]/.test(parsedWord)) return;
+
+            const parsedMeanings = rightPart
+                .split(/\s*[,，、]\s*/)
+                .map(s => s.trim())
+                .filter(Boolean);
+
+            const resolved = resolveDictionaryEntry(parsedWord, parsedNum);
+
+            const finalWord = resolved?.entry.word
+                ? String(resolved.entry.word).trim()
+                : parsedWord;
+            const finalNum =
+                resolved?.entry.num !== undefined && resolved.entry.num !== ""
                     ? String(resolved.entry.num).trim()
-                    : "";
+                    : parsedNum;
 
-            if (w.toLowerCase() === selfWordLower && (!selfNumStr || !n || n === selfNumStr)) {
+            if (
+                finalWord.toLowerCase() === selfWordLower &&
+                (!selfNumStr || !finalNum || finalNum === selfNumStr)
+            ) {
                 return;
             }
 
-            const searchValue = resolved.isIdiom && n ? n : w;
-            const dedupKey = `${resolved.isIdiom ? "i" : "w"}:${searchValue.toLowerCase()}`;
+            const isIdiom = Boolean(resolved?.isIdiom);
+            const searchValue = isIdiom && finalNum ? finalNum : finalWord;
+            const dedupKey = `${isIdiom ? "i" : "w"}:${searchValue.toLowerCase()}`;
             if (seenKeys.has(dedupKey)) return;
             seenKeys.add(dedupKey);
 
-            const card = buildFlashcardData(searchValue, w, data);
-            if (card) {
-                cards.push(card);
+            if (resolved) {
+                const built = buildFlashcardData(searchValue, finalWord, data);
+                if (built) {
+                    if (built.meanings.length === 0 && parsedMeanings.length > 0) {
+                        built.meanings = parsedMeanings;
+                    }
+                    if (!built.mlHtml) {
+                        built.mlHtml = extractMlHtmlFromRaw(fixedText, finalWord);
+                    }
+                    cards.push(built);
+                    return;
+                }
             }
-        });
-    };
 
-    relatedKeys.forEach(k => processRawValue(currentDockEntry![k]));
+            // 辞書本編未収録の関連語は related* 内の意味と .ml 解説から直接カードを生成
+            cards.push({
+                searchValue,
+                word: finalWord,
+                numStr: finalNum,
+                partOfSpeech: "",
+                meanings: parsedMeanings,
+                mlHtml: extractMlHtmlFromRaw(fixedText, finalWord)
+            });
+        });
+    });
 
     return cards;
 }
