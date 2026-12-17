@@ -21,26 +21,9 @@ interface FlashcardData {
 
 const BOOKMARK_STORAGE_KEY = "word_bookmarks_v1";
 const SWIPE_HINT_SHOWN_STORAGE_KEY = "flashcard_swipe_hint_shown_v1";
-const AUTO_AUDIO_STORAGE_KEY = "flashcard_auto_audio_v1";
 let swipeHintShownInMemory = false;
 let isStorageNoticeDismissed = false;
 let bookmarks: BookmarkItem[] = [];
-
-function loadAutoAudioSetting(): boolean {
-    try {
-        return localStorage.getItem(AUTO_AUDIO_STORAGE_KEY) === "1";
-    } catch {
-        return false;
-    }
-}
-
-function saveAutoAudioSetting(enabled: boolean): void {
-    try {
-        localStorage.setItem(AUTO_AUDIO_STORAGE_KEY, enabled ? "1" : "0");
-    } catch {
-        // ストレージ利用不可時は無視
-    }
-}
 
 // Safari / iOS・iPadOSブラウザなど、7日間未利用でlocalStorageが自動消去される環境かを判定
 // （ホーム画面に追加したスタンドアロン／PWA起動時は対象外のため除外）
@@ -4511,7 +4494,6 @@ function openBookmarkModal(
     let listFilterType: "all" | "word" | "idiom" = "all";
     let cardSource: "bookmarks" | "recent" = bookmarks.length > 0 ? "bookmarks" : "recent";
     let cardDirection: "en-to-ja" | "ja-to-en" = "en-to-ja";
-    let autoAudioEnabled = loadAutoAudioSetting();
     let deck: FlashcardData[] = [];
     let currentCardIndex = 0;
     let isCardFlipped = false;
@@ -4524,7 +4506,6 @@ function openBookmarkModal(
     let navigateCard: ((dir: "prev" | "next") => void) | null = null;
     let cancelModalWarp: (() => void) | null = null;
     let cancelSwipeHint: ((markAsShown?: boolean) => void) | null = null;
-    let cancelPendingAutoAudio: (() => void) | null = null;
     let cancelResultParticles: (() => void) | null = null;
     let isClosingModal = false;
 
@@ -4559,10 +4540,6 @@ function openBookmarkModal(
         isClosingModal = true;
         stopSharedAudio();
 
-        if (cancelPendingAutoAudio) {
-            cancelPendingAutoAudio();
-            cancelPendingAutoAudio = null;
-        }
         if (cancelResultParticles) {
             cancelResultParticles();
             cancelResultParticles = null;
@@ -4624,10 +4601,6 @@ function openBookmarkModal(
 
     // 一覧タブの描画
     const renderListView = (): void => {
-        if (cancelPendingAutoAudio) {
-            cancelPendingAutoAudio();
-            cancelPendingAutoAudio = null;
-        }
         if (cancelResultParticles) {
             cancelResultParticles();
             cancelResultParticles = null;
@@ -5457,10 +5430,6 @@ function openBookmarkModal(
     // フラッシュカード演習タブの描画
     const renderCardView = (): void => {
         stopSharedAudio();
-        if (cancelPendingAutoAudio) {
-            cancelPendingAutoAudio();
-            cancelPendingAutoAudio = null;
-        }
         if (cancelResultParticles) {
             cancelResultParticles();
             cancelResultParticles = null;
@@ -6018,7 +5987,7 @@ function openBookmarkModal(
                     height: 7px;
                     background-color: rgba(56, 189, 248, 0.55);
                 }
-                /* プログレスバー＆ステータス行・自動発音トグル */
+                /* プログレスバー＆ステータス行 */
                 .flashcard-status-row {
                     display: flex;
                     align-items: center;
@@ -6045,27 +6014,6 @@ function openBookmarkModal(
                     font-size: 10.5px;
                     font-weight: 700;
                     white-space: nowrap;
-                }
-                .flashcard-auto-audio-btn {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: 5px;
-                    padding: 3px 9px;
-                    border-radius: 999px;
-                    border: 1px solid #475569;
-                    background-color: #1e293b;
-                    color: #94a3b8;
-                    font-size: clamp(10.5px, 2.8vw, 11.5px);
-                    font-weight: 700;
-                    white-space: nowrap;
-                    cursor: pointer;
-                    flex-shrink: 0;
-                    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-                }
-                .flashcard-auto-audio-btn.is-on {
-                    background-color: rgba(0, 180, 204, 0.20);
-                    border-color: rgba(56, 189, 248, 0.65);
-                    color: #7dd3fc;
                 }
                 .flashcard-progress-track {
                     width: 100%;
@@ -6133,11 +6081,11 @@ function openBookmarkModal(
                     color: #6ee7b7;
                 }
                 .flashcard-card-status-tag.is-again {
-                    background-color: rgba(245, 158, 11, 0.20);
-                    border: 1px solid rgba(251, 191, 36, 0.50);
-                    color: #fde68a;
+                    background-color: rgba(239, 68, 68, 0.20);
+                    border: 1px solid rgba(248, 113, 113, 0.52);
+                    color: #fca5a5;
                 }
-                /* 仕分けボタン（△ もう一回 / ○ 覚えた） */
+                /* 仕分けボタン（× 間違えた / ○ 覚えた） */
                 .flashcard-judge-bar {
                     display: flex;
                     align-items: center;
@@ -6162,16 +6110,16 @@ function openBookmarkModal(
                     transform: scale(0.96);
                 }
                 .flashcard-judge-btn.is-again {
-                    background-color: rgba(245, 158, 11, 0.14);
-                    border: 1px solid rgba(251, 191, 36, 0.42);
-                    color: #fde68a;
+                    background-color: rgba(239, 68, 68, 0.14);
+                    border: 1px solid rgba(248, 113, 113, 0.44);
+                    color: #fca5a5;
                 }
                 .flashcard-judge-btn.is-again:hover,
                 .flashcard-judge-btn.is-again.is-selected {
-                    background-color: rgba(245, 158, 11, 0.28);
-                    border-color: #fbbf24;
-                    color: #fef3c7;
-                    box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+                    background-color: rgba(239, 68, 68, 0.28);
+                    border-color: #f87171;
+                    color: #fee2e2;
+                    box-shadow: 0 0 12px rgba(239, 68, 68, 0.28);
                 }
                 .flashcard-judge-btn.is-known {
                     background-color: rgba(16, 185, 129, 0.16);
@@ -6294,7 +6242,7 @@ function openBookmarkModal(
                     <span style="font-size: 18px; color: #ffffff; font-weight: 800;">${knownCount}</span>
                 </div>
                 <div class="flashcard-result-stat-item">
-                    <span style="font-size: 11px; color: #fde68a; font-weight: 700;">△ もう一回</span>
+                    <span style="font-size: 11px; color: #fca5a5; font-weight: 700;">× 間違えた</span>
                     <span style="font-size: 18px; color: #ffffff; font-weight: 800;">${againCount}</span>
                 </div>
                 <div class="flashcard-result-stat-item">
@@ -6485,46 +6433,14 @@ function openBookmarkModal(
             return;
         }
 
-        // ステータス行（習得・要復習カウント＋自動発音トグル）＋極細プログレスバー
+        // ステータス行（習得・間違いカウント）＋極細プログレスバー
         const statusRow = document.createElement("div");
         statusRow.className = "flashcard-status-row";
 
         const statusSummaryEl = document.createElement("div");
         statusSummaryEl.className = "flashcard-status-summary";
 
-        const autoAudioBtn = document.createElement("button");
-        autoAudioBtn.type = "button";
-        autoAudioBtn.className = `flashcard-auto-audio-btn${autoAudioEnabled ? " is-on" : ""}`;
-
-        const syncAutoAudioBtn = (): void => {
-            autoAudioBtn.classList.toggle("is-on", autoAudioEnabled);
-            autoAudioBtn.innerHTML = autoAudioEnabled
-                ? `<i class="fa-solid fa-volume-high"></i><span>自動発音 ON</span>`
-                : `<i class="fa-solid fa-volume-xmark"></i><span>自動発音 OFF</span>`;
-        };
-        syncAutoAudioBtn();
-
-        autoAudioBtn.addEventListener("click", (e: MouseEvent) => {
-            e.preventDefault();
-            e.stopPropagation();
-            autoAudioEnabled = !autoAudioEnabled;
-            saveAutoAudioSetting(autoAudioEnabled);
-            syncAutoAudioBtn();
-            if (!autoAudioEnabled) {
-                stopSharedAudio();
-            } else {
-                const cur = deck[currentCardIndex];
-                if (cur && (cardDirection === "en-to-ja" || isCardFlipped)) {
-                    const targetBtn = isCardFlipped
-                        ? activeCardObj.backAudioBtn
-                        : activeCardObj.frontAudioBtn;
-                    void playWordAudio(cur.word, cur.partOfSpeech, targetBtn);
-                }
-            }
-        });
-
         statusRow.appendChild(statusSummaryEl);
-        statusRow.appendChild(autoAudioBtn);
         bodyArea.appendChild(statusRow);
 
         const progressTrack = document.createElement("div");
@@ -6545,7 +6461,7 @@ function openBookmarkModal(
             progressFill.style.width = `${pct}%`;
 
             const retryTag = isRetryRound ? `<span class="flashcard-retry-badge">苦手復習</span>` : "";
-            statusSummaryEl.innerHTML = `${retryTag}<span>${currentCardIndex + 1} / ${deck.length}</span><span style="color: #6ee7b7;">○ ${knownCount}</span><span style="color: #fde68a;">△ ${againCount}</span>`;
+            statusSummaryEl.innerHTML = `${retryTag}<span>${currentCardIndex + 1} / ${deck.length}</span><span style="color: #6ee7b7;">○ ${knownCount}</span><span style="color: #fca5a5;">× ${againCount}</span>`;
         };
         updateProgressUi();
 
@@ -6568,8 +6484,6 @@ function openBookmarkModal(
         ): {
             element: HTMLElement;
             flip: () => void;
-            frontAudioBtn: HTMLButtonElement | null;
-            backAudioBtn: HTMLButtonElement;
         } => {
             const cardData = deck[cardIndex];
             const cardStatus = cardResults.get(cardData.searchValue.toLowerCase());
@@ -6647,7 +6561,7 @@ function openBookmarkModal(
                 if (cardStatus) {
                     const tag = document.createElement("span");
                     tag.className = `flashcard-card-status-tag ${cardStatus === "known" ? "is-known" : "is-again"}`;
-                    tag.textContent = cardStatus === "known" ? "○ 覚えた" : "△ もう一回";
+                    tag.textContent = cardStatus === "known" ? "○ 覚えた" : "× 間違えた";
                     badge.appendChild(tag);
                 }
 
@@ -6807,9 +6721,7 @@ function openBookmarkModal(
                 cardFlipInner.classList.toggle("is-flipped", localFlipped);
                 frontFace.style.pointerEvents = localFlipped ? "none" : "auto";
                 backFace.style.pointerEvents = localFlipped ? "auto" : "none";
-                if (localFlipped && autoAudioEnabled && cardDirection === "ja-to-en") {
-                    void playWordAudio(cardData.word, cardData.partOfSpeech, backAudioBtn);
-                } else if (!localFlipped) {
+                if (!localFlipped) {
                     stopSharedAudio();
                 }
             };
@@ -6849,7 +6761,7 @@ function openBookmarkModal(
                 performFlip();
             });
 
-            return { element: cardBox, flip: performFlip, frontAudioBtn, backAudioBtn };
+            return { element: cardBox, flip: performFlip };
         };
 
         let activeCardObj = buildCardElement(currentCardIndex, isCardFlipped);
@@ -6858,45 +6770,11 @@ function openBookmarkModal(
         bodyArea.appendChild(cardViewport);
 
         let slideTimer: ReturnType<typeof setTimeout> | null = null;
-        let autoAudioTimer: ReturnType<typeof setTimeout> | null = null;
         let outgoingCardEls: HTMLElement[] = [];
         let activeCardAnims: Animation[] = [];
         let syncJudgeButtonsUi: (() => void) | null = null;
 
-        const clearAutoAudioTimer = (): void => {
-            if (autoAudioTimer) {
-                clearTimeout(autoAudioTimer);
-                autoAudioTimer = null;
-            }
-        };
-        cancelPendingAutoAudio = clearAutoAudioTimer;
-
-        const scheduleAutoAudioForFront = (delayMs: number): void => {
-            clearAutoAudioTimer();
-            if (!autoAudioEnabled || cardDirection !== "en-to-ja" || isCardFlipped) return;
-            const targetIndex = currentCardIndex;
-            autoAudioTimer = setTimeout(() => {
-                autoAudioTimer = null;
-                if (
-                    isClosingModal ||
-                    !autoAudioEnabled ||
-                    cardDirection !== "en-to-ja" ||
-                    isCardFlipped ||
-                    isShowingResult ||
-                    currentCardIndex !== targetIndex ||
-                    !cardViewport.isConnected
-                ) {
-                    return;
-                }
-                const targetCard = deck[targetIndex];
-                if (targetCard) {
-                    void playWordAudio(targetCard.word, targetCard.partOfSpeech, activeCardObj.frontAudioBtn);
-                }
-            }, delayMs);
-        };
-
         const clearPendingCardAnimations = (): void => {
-            clearAutoAudioTimer();
             stopSharedAudio();
             if (cancelSwipeHint) {
                 cancelSwipeHint(true);
@@ -6945,7 +6823,6 @@ function openBookmarkModal(
 
             updateProgressUi();
             if (syncJudgeButtonsUi) syncJudgeButtonsUi();
-            scheduleAutoAudioForFront(220);
 
             // next: 新カードは右(+108%)から登場し、旧カードは左(-108%)へ消える
             // prev: 新カードは左(-108%)から登場し、旧カードは右(+108%)へ消える
@@ -7114,10 +6991,8 @@ function openBookmarkModal(
             if (typeof newCardEl.animate !== "function") {
                 oldCardEl.remove();
                 cardViewport.appendChild(newCardEl);
-                scheduleAutoAudioForFront(160);
                 return;
             }
-            scheduleAutoAudioForFront(780);
 
             const vw = cardViewport.clientWidth || 320;
             const vh = cardViewport.clientHeight || 340;
@@ -7436,14 +7311,14 @@ function openBookmarkModal(
             }, delayMs);
         }
 
-        // 仕分けボタン（△ もう一回 / ○ 覚えた）
+        // 仕分けボタン（× 間違えた / ○ 覚えた）
         const judgeBar = document.createElement("div");
         judgeBar.className = "flashcard-judge-bar";
 
         const againBtn = document.createElement("button");
         againBtn.type = "button";
         againBtn.className = "flashcard-judge-btn is-again";
-        againBtn.innerHTML = `<i class="fa-solid fa-rotate-left"></i><span>△ もう一回</span>`;
+        againBtn.innerHTML = `<i class="fa-solid fa-circle-xmark"></i><span>間違えた</span>`;
 
         const knownBtn = document.createElement("button");
         knownBtn.type = "button";
@@ -7480,9 +7355,6 @@ function openBookmarkModal(
         judgeBar.appendChild(againBtn);
         judgeBar.appendChild(knownBtn);
         bodyArea.appendChild(judgeBar);
-
-        // 自動発音ON時（英語→日本語）：初回表示時にも発音再生
-        scheduleAutoAudioForFront(originEl && currentCardIndex === 0 ? 520 : 180);
 
         // ①・② 下部ナビゲーションボタン（prev / 辞書ページへ / next・折り返し防止）
         const navBar = document.createElement("div");
