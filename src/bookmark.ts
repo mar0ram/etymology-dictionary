@@ -1067,8 +1067,8 @@ export function initBookmarkSystem(
                         .liquid-search-beam-layer {
                 position: fixed;
                 inset: 0;
-                width: 100vw;
-                height: 100vh;
+                width: 100%;
+                height: 100%;
                 z-index: 952;
                 pointer-events: none;
                 overflow: visible;
@@ -1508,6 +1508,7 @@ export function initBookmarkSystem(
     searchBeamSvg.id = "liquidGlassSearchBeam";
     searchBeamSvg.setAttribute("class", "liquid-search-beam-layer");
     searchBeamSvg.setAttribute("aria-hidden", "true");
+    searchBeamSvg.setAttribute("preserveAspectRatio", "none");
     searchBeamSvg.innerHTML = `
         <defs>
             <linearGradient id="liquid-beam-outer-grad" gradientUnits="userSpaceOnUse">
@@ -1596,34 +1597,62 @@ export function initBookmarkSystem(
         isAbove: boolean;
     }
 
-    // 虫眼鏡ボタンの中心座標とドックの上下位置を基準にポップアップ配置・transform-origin を計算
+    // 虫眼鏡ボタンの中心座標と可視領域（キーボード表示含む）を基準にポップアップ配置・transform-origin を計算
     const updatePopupOriginToSearchBtn = (): SearchPopupLayout => {
         const btnRect = searchDockBtn.getBoundingClientRect();
         const iconEl = searchDockBtn.querySelector<HTMLElement>("i");
         const iconRect = (iconEl || searchDockBtn).getBoundingClientRect();
         const dockRect = dockEl ? dockEl.getBoundingClientRect() : btnRect;
-        const popWidth = searchPopupEl.offsetWidth || Math.min(window.innerWidth * 0.92, 440);
+
+        const vv = window.visualViewport;
+        const visibleTop = vv ? vv.offsetTop : 0;
+        const visibleLeft = vv ? vv.offsetLeft : 0;
+        const visibleWidth = vv ? vv.width : window.innerWidth;
+        const visibleHeight = vv ? vv.height : window.innerHeight;
+        const visibleBottom = visibleTop + visibleHeight;
+        const margin = 12;
+
+        const dockHiddenByKeyboard = dockRect.top >= visibleBottom - 20;
+        const spaceAbove = Math.max(0, Math.min(dockRect.top, visibleBottom) - visibleTop);
+        const spaceBelow = Math.max(0, visibleBottom - dockRect.bottom);
+        const isAbove = dockHiddenByKeyboard || spaceAbove >= 220 || spaceAbove >= spaceBelow;
+
+        // 可視領域（キーボードの上の空き領域）に合わせて履歴リストの高さ上限を自動調整
+        const maxPopupHeight = Math.max(
+            72,
+            isAbove
+                ? Math.min(dockRect.top - margin, visibleBottom - margin) - (visibleTop + margin)
+                : visibleBottom - margin - Math.max(visibleTop + margin, dockRect.bottom + margin)
+        );
+        const barRowHeight = searchBarRow.offsetHeight || 44;
+        const availableListHeight = Math.floor(maxPopupHeight - barRowHeight - 36);
+        if (availableListHeight < 48) {
+            liquidHistoryList.style.maxHeight = "0px";
+            liquidHistoryList.style.display = "none";
+        } else {
+            liquidHistoryList.style.display = "";
+            liquidHistoryList.style.maxHeight = `${Math.min(220, availableListHeight)}px`;
+        }
+
+        const popWidth = searchPopupEl.offsetWidth || Math.min(visibleWidth * 0.92, 440);
         const popHeight = searchPopupEl.offsetHeight || 68;
-        const popLeft = (window.innerWidth - popWidth) / 2;
+        const popCenterX = visibleLeft + visibleWidth / 2;
+        const popLeft = popCenterX - popWidth / 2;
         const sourceX = iconRect.left + iconRect.width / 2;
         const sourceY = iconRect.top + iconRect.height / 2;
 
-        const spaceAbove = dockRect.top;
-        const spaceBelow = window.innerHeight - dockRect.bottom;
-        const isAbove = spaceAbove >= 260 || spaceAbove >= spaceBelow;
         let popTop: number;
-
         if (isAbove) {
-            const bottomPx = Math.max(12, Math.round(window.innerHeight - dockRect.top + 12));
-            searchPopupEl.style.top = "auto";
-            searchPopupEl.style.bottom = `${bottomPx}px`;
-            popTop = window.innerHeight - bottomPx - popHeight;
+            const desiredBottom = Math.min(dockRect.top - margin, visibleBottom - margin);
+            popTop = Math.max(visibleTop + margin, desiredBottom - popHeight);
         } else {
-            const topPx = Math.max(12, Math.round(dockRect.bottom + 12));
-            searchPopupEl.style.bottom = "auto";
-            searchPopupEl.style.top = `${topPx}px`;
-            popTop = topPx;
+            const desiredTop = Math.max(visibleTop + margin, dockRect.bottom + margin);
+            popTop = Math.max(visibleTop + margin, Math.min(desiredTop, visibleBottom - margin - popHeight));
         }
+
+        searchPopupEl.style.left = `${Math.round(popCenterX)}px`;
+        searchPopupEl.style.top = `${Math.round(popTop)}px`;
+        searchPopupEl.style.bottom = "auto";
 
         const originX = sourceX - popLeft;
         const originY = sourceY - popTop;
@@ -1752,23 +1781,33 @@ export function initBookmarkSystem(
     let searchBeamCloseTimer: ReturnType<typeof setTimeout> | null = null;
 
     const updateSearchBeamGeometry = (layout: SearchPopupLayout): void => {
-        const vw = window.innerWidth;
-        const vh = window.innerHeight;
-        searchBeamSvg.setAttribute("viewBox", `0 0 ${vw} ${vh}`);
+        const svgRect = searchBeamSvg.getBoundingClientRect();
+        const svgW = Math.max(1, svgRect.width || window.innerWidth);
+        const svgH = Math.max(1, svgRect.height || window.innerHeight);
+        const offsetX = svgRect.left;
+        const offsetY = svgRect.top;
+
+        searchBeamSvg.setAttribute("viewBox", `0 0 ${svgW} ${svgH}`);
         if (beamSoftFilter) {
             beamSoftFilter.setAttribute("x", "-40");
             beamSoftFilter.setAttribute("y", "-40");
-            beamSoftFilter.setAttribute("width", String(vw + 80));
-            beamSoftFilter.setAttribute("height", String(vh + 80));
+            beamSoftFilter.setAttribute("width", String(svgW + 80));
+            beamSoftFilter.setAttribute("height", String(svgH + 80));
         }
         if (beamCoreFilter) {
             beamCoreFilter.setAttribute("x", "-40");
             beamCoreFilter.setAttribute("y", "-40");
-            beamCoreFilter.setAttribute("width", String(vw + 80));
-            beamCoreFilter.setAttribute("height", String(vh + 80));
+            beamCoreFilter.setAttribute("width", String(svgW + 80));
+            beamCoreFilter.setAttribute("height", String(svgH + 80));
         }
 
-        const { sourceX: sx, sourceY: sy, popLeft, popTop, popWidth, popHeight, isAbove } = layout;
+        const sx = layout.sourceX - offsetX;
+        const sy = layout.sourceY - offsetY;
+        const popLeft = layout.popLeft - offsetX;
+        const popTop = layout.popTop - offsetY;
+        const popWidth = layout.popWidth;
+        const popHeight = layout.popHeight;
+        const isAbove = layout.isAbove;
         const popRight = popLeft + popWidth;
         const popBottom = popTop + popHeight;
         const popCenterX = popLeft + popWidth / 2;
@@ -2093,6 +2132,8 @@ export function initBookmarkSystem(
             hideSearchBeamImmediate();
             searchPopupEl.classList.remove("is-closing");
             liquidHistoryList.innerHTML = "";
+            liquidHistoryList.style.maxHeight = "";
+            liquidHistoryList.style.display = "";
         };
 
         if (
@@ -2158,6 +2199,8 @@ export function initBookmarkSystem(
         liquidInput.value = "";
         liquidInput.blur();
         liquidHistoryList.innerHTML = "";
+        liquidHistoryList.style.maxHeight = "";
+        liquidHistoryList.style.display = "";
         searchPopupEl.classList.remove("is-open", "is-closing");
     };
 
@@ -2872,15 +2915,28 @@ export function initBookmarkSystem(
         }
     } catch { }
 
+    const syncOpenSearchLayout = (): void => {
+        if (!isLiquidSearchOpen) return;
+        const layout = updatePopupOriginToSearchBtn();
+        updateSearchBeamGeometry(layout);
+    };
+
+    liquidInput.addEventListener("focus", () => {
+        setTimeout(syncOpenSearchLayout, 180);
+        setTimeout(syncOpenSearchLayout, 360);
+    });
+
     window.addEventListener("resize", () => {
         if (customDockBottom !== null) {
             applyDockBottom(customDockBottom);
         }
-        if (isLiquidSearchOpen) {
-            const layout = updatePopupOriginToSearchBtn();
-            updateSearchBeamGeometry(layout);
-        }
+        syncOpenSearchLayout();
     });
+
+    if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", syncOpenSearchLayout);
+        window.visualViewport.addEventListener("scroll", syncOpenSearchLayout);
+    }
 
     let isDockDragging = false;
     let hasDockDragged = false;
