@@ -1176,7 +1176,7 @@ export function initBookmarkSystem(
             .liquid-glass-dock {
                 --dock-edge-x: clamp(10px, 2vw, 20px);
                 position: fixed;
-                bottom: max(16px, env(safe-area-inset-bottom, 16px));
+                bottom: max(72px, calc(56px + env(safe-area-inset-bottom, 0px)));
                 left: max(var(--dock-edge-x), env(safe-area-inset-left, 0px));
                 transform: translate3d(0, 20px, 0) scale(0.9);
                 transform-origin: left center;
@@ -1191,20 +1191,21 @@ export function initBookmarkSystem(
                 box-sizing: border-box;
                 border-radius: 9999px;
                 background:
-                    radial-gradient(62% 46% at 32% 18%, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.14) 45%, rgba(255, 255, 255, 0) 100%),
-                    radial-gradient(85% 60% at 54% 92%, rgba(224, 242, 254, 0.34) 0%, rgba(125, 211, 252, 0.08) 46%, rgba(255, 255, 255, 0) 100%),
-                    rgba(255, 255, 255, 0.02);
-                backdrop-filter: url(#liquid-glass-lens-drop) blur(0.3px) saturate(165%) brightness(1.06) contrast(1.06);
-                -webkit-backdrop-filter: blur(1.2px) saturate(175%) brightness(1.06) contrast(1.06);
-                border: 1px solid rgba(255, 255, 255, 0.52);
+                    radial-gradient(62% 46% at 32% 18%, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 45%, rgba(255, 255, 255, 0) 100%),
+                    radial-gradient(85% 60% at 54% 92%, rgba(224, 242, 254, 0.34) 0%, rgba(125, 211, 252, 0.10) 46%, rgba(15, 23, 42, 0) 100%),
+                    rgba(15, 23, 42, 0.36);
+                backdrop-filter: url(#liquid-glass-lens-drop) blur(0.35px) saturate(165%) brightness(0.94) contrast(1.08);
+                -webkit-backdrop-filter: blur(1.4px) saturate(175%) brightness(0.94) contrast(1.08);
+                border: 1px solid rgba(255, 255, 255, 0.58);
                 box-shadow:
-                    0 12px 24px rgba(0, 0, 0, 0.30),
-                    0 2px 6px rgba(0, 0, 0, 0.18),
-                    inset 0 2px 3px rgba(255, 255, 255, 0.94),
+                    0 12px 24px rgba(15, 23, 42, 0.38),
+                    0 2px 8px rgba(0, 0, 0, 0.24),
+                    0 0 0 1px rgba(15, 23, 42, 0.38),
+                    inset 0 2px 3px rgba(255, 255, 255, 0.92),
                     inset 0 -3px 6px rgba(186, 230, 253, 0.42),
                     inset 2px 0 4px rgba(255, 255, 255, 0.28),
                     inset -2px 0 4px rgba(255, 255, 255, 0.24),
-                    inset 0 0 12px rgba(255, 255, 255, 0.08);
+                    inset 0 0 12px rgba(15, 23, 42, 0.18);
                 overflow: hidden;
                 opacity: 0;
                 pointer-events: none;
@@ -1226,21 +1227,21 @@ export function initBookmarkSystem(
                 gap: clamp(4px, 1.4vw, 12px);
                 padding: clamp(5px, 1vw, 7px) clamp(7px, 1.6vw, 14px) clamp(5px, 1vw, 7px) clamp(6px, 1.3vw, 10px);
                 background:
-                    radial-gradient(120% 85% at 50% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.03) 46%, rgba(255, 255, 255, 0) 100%),
-                    radial-gradient(100% 70% at 50% 100%, rgba(224, 242, 254, 0.22) 0%, rgba(125, 211, 252, 0.06) 44%, rgba(255, 255, 255, 0) 100%),
-                    rgba(255, 255, 255, 0.03);
-                backdrop-filter: url(#liquid-glass-lens) blur(0.5px) saturate(165%) brightness(1.04) contrast(1.06);
-                -webkit-backdrop-filter: blur(1.8px) saturate(180%) brightness(1.04) contrast(1.06);
-                border: 1px solid rgba(255, 255, 255, 0.52);
+                    radial-gradient(120% 85% at 50% 0%, rgba(255, 255, 255, 0.26) 0%, rgba(255, 255, 255, 0.04) 46%, rgba(15, 23, 42, 0) 100%),
+                    radial-gradient(100% 70% at 50% 100%, rgba(224, 242, 254, 0.24) 0%, rgba(125, 211, 252, 0.08) 44%, rgba(15, 23, 42, 0) 100%),
+                    rgba(15, 23, 42, 0.30);
+                backdrop-filter: url(#liquid-glass-lens) blur(0.5px) saturate(165%) brightness(0.94) contrast(1.08);
+                -webkit-backdrop-filter: blur(2px) saturate(180%) brightness(0.94) contrast(1.08);
+                border: 1px solid rgba(255, 255, 255, 0.56);
                 box-shadow:
-                    0 16px 34px rgba(0, 0, 0, 0.34),
-                    0 4px 10px rgba(0, 0, 0, 0.20),
-                    0 0 0 0.5px rgba(15, 23, 42, 0.22),
-                    inset 0 2px 3px rgba(255, 255, 255, 0.92),
-                    inset 0 -3px 6px rgba(186, 230, 253, 0.36),
+                    0 14px 32px rgba(15, 23, 42, 0.40),
+                    0 4px 12px rgba(0, 0, 0, 0.24),
+                    0 0 0 1px rgba(15, 23, 42, 0.38),
+                    inset 0 2px 3px rgba(255, 255, 255, 0.90),
+                    inset 0 -3px 6px rgba(186, 230, 253, 0.38),
                     inset 3px 0 6px rgba(255, 255, 255, 0.28),
                     inset -3px 0 6px rgba(224, 242, 254, 0.28),
-                    inset 0 0 14px rgba(255, 255, 255, 0.06);
+                    inset 0 0 16px rgba(15, 23, 42, 0.20);
             }
             .liquid-glass-dock.is-dock-right.is-expanded {
                 flex-direction: row-reverse;
@@ -1281,7 +1282,7 @@ export function initBookmarkSystem(
                 height: 28%;
                 background: linear-gradient(
                     180deg,
-                    rgba(255, 255, 255, 0.56) 0%,
+                    rgba(255, 255, 255, 0.54) 0%,
                     rgba(255, 255, 255, 0.08) 55%,
                     rgba(255, 255, 255, 0) 100%
                 );
@@ -1334,8 +1335,8 @@ export function initBookmarkSystem(
                 line-height: 1;
                 color: #ffffff;
                 filter:
-                    drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
-                    drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
+                    drop-shadow(0 0 2px rgba(15, 23, 42, 1))
+                    drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95));
                 transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
             }
             .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn {
@@ -1343,16 +1344,17 @@ export function initBookmarkSystem(
                 height: clamp(38px, 6.4vw, 52px);
                 cursor: pointer;
                 touch-action: manipulation;
-                border: 1px solid rgba(255, 255, 255, 0.50);
+                border: 1px solid rgba(255, 255, 255, 0.56);
                 background:
-                    radial-gradient(80% 55% at 38% 12%, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.06) 52%, rgba(255, 255, 255, 0) 100%),
-                    radial-gradient(90% 55% at 50% 96%, rgba(224, 242, 254, 0.26) 0%, rgba(255, 255, 255, 0) 68%),
-                    rgba(255, 255, 255, 0.03);
-                backdrop-filter: url(#liquid-glass-lens-drop) blur(0.35px) saturate(165%) brightness(1.05) contrast(1.06);
-                -webkit-backdrop-filter: blur(1.2px) saturate(175%) brightness(1.05) contrast(1.06);
+                    radial-gradient(80% 55% at 38% 12%, rgba(255, 255, 255, 0.40) 0%, rgba(255, 255, 255, 0.06) 52%, rgba(15, 23, 42, 0) 100%),
+                    radial-gradient(90% 55% at 50% 96%, rgba(224, 242, 254, 0.28) 0%, rgba(15, 23, 42, 0) 68%),
+                    rgba(15, 23, 42, 0.36);
+                backdrop-filter: url(#liquid-glass-lens-drop) blur(0.35px) saturate(165%) brightness(0.95) contrast(1.08);
+                -webkit-backdrop-filter: blur(1.4px) saturate(175%) brightness(0.95) contrast(1.08);
                 box-shadow:
-                    0 5px 12px rgba(0, 0, 0, 0.22),
-                    inset 0 1.5px 2px rgba(255, 255, 255, 0.92),
+                    0 5px 12px rgba(15, 23, 42, 0.28),
+                    0 0 0 1px rgba(15, 23, 42, 0.32),
+                    inset 0 1.5px 2px rgba(255, 255, 255, 0.90),
                     inset 0 -2px 4px rgba(186, 230, 253, 0.36),
                     inset 1.5px 0 3px rgba(255, 255, 255, 0.22),
                     inset -1.5px 0 3px rgba(255, 255, 255, 0.20);
@@ -1366,7 +1368,7 @@ export function initBookmarkSystem(
                 border-radius: 9999px;
                 background: linear-gradient(
                     180deg,
-                    rgba(255, 255, 255, 0.65) 0%,
+                    rgba(255, 255, 255, 0.62) 0%,
                     rgba(255, 255, 255, 0.08) 65%,
                     rgba(255, 255, 255, 0) 100%
                 );
@@ -1376,8 +1378,8 @@ export function initBookmarkSystem(
                 font-size: clamp(13.5px, 2.2vw, 18px);
                 color: #ffffff;
                 filter:
-                    drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
-                    drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
+                    drop-shadow(0 0 2px rgba(15, 23, 42, 1))
+                    drop-shadow(0 1px 3px rgba(0, 0, 0, 0.95));
             }
             .liquid-dock-actions {
                 position: relative;
@@ -1400,20 +1402,21 @@ export function initBookmarkSystem(
                 padding: clamp(3px, 0.7vw, 6px) clamp(4px, 1.2vw, 14px);
                 border-radius: 9999px;
                 touch-action: manipulation;
-                border: 1px solid rgba(255, 255, 255, 0.54);
+                border: 1px solid rgba(255, 255, 255, 0.58);
                 background:
-                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(255, 255, 255, 0) 100%),
-                    radial-gradient(92% 55% at 50% 98%, rgba(224, 242, 254, 0.30) 0%, rgba(125, 211, 252, 0.08) 48%, rgba(255, 255, 255, 0) 100%),
-                    rgba(255, 255, 255, 0.03);
+                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(15, 23, 42, 0) 100%),
+                    radial-gradient(92% 55% at 50% 98%, rgba(224, 242, 254, 0.30) 0%, rgba(125, 211, 252, 0.10) 48%, rgba(15, 23, 42, 0) 100%),
+                    rgba(15, 23, 42, 0.36);
                 box-shadow:
-                    0 6px 14px rgba(0, 0, 0, 0.24),
-                    0 1px 3px rgba(0, 0, 0, 0.16),
-                    inset 0 2px 2.5px rgba(255, 255, 255, 0.94),
+                    0 6px 14px rgba(15, 23, 42, 0.30),
+                    0 1px 3px rgba(0, 0, 0, 0.22),
+                    0 0 0 1px rgba(15, 23, 42, 0.32),
+                    inset 0 2px 2.5px rgba(255, 255, 255, 0.92),
                     inset 0 -2.5px 5px rgba(186, 230, 253, 0.40),
                     inset 2px 0 4px rgba(255, 255, 255, 0.26),
                     inset -2px 0 4px rgba(255, 255, 255, 0.22);
-                backdrop-filter: url(#liquid-glass-lens-drop) blur(0.35px) saturate(170%) brightness(1.06) contrast(1.06);
-                -webkit-backdrop-filter: blur(1.4px) saturate(180%) brightness(1.06) contrast(1.06);
+                backdrop-filter: url(#liquid-glass-lens-drop) blur(0.35px) saturate(170%) brightness(0.95) contrast(1.08);
+                -webkit-backdrop-filter: blur(1.6px) saturate(180%) brightness(0.95) contrast(1.08);
                 color: #ffffff;
                 display: inline-flex;
                 flex-direction: column;
@@ -1434,8 +1437,8 @@ export function initBookmarkSystem(
                 border-radius: 9999px;
                 background: linear-gradient(
                     180deg,
-                    rgba(255, 255, 255, 0.68) 0%,
-                    rgba(255, 255, 255, 0.10) 62%,
+                    rgba(255, 255, 255, 0.62) 0%,
+                    rgba(255, 255, 255, 0.08) 62%,
                     rgba(255, 255, 255, 0) 100%
                 );
                 pointer-events: none;
@@ -1449,7 +1452,7 @@ export function initBookmarkSystem(
                 border-radius: 9999px;
                 background: radial-gradient(
                     ellipse at 50% 100%,
-                    rgba(224, 242, 254, 0.54) 0%,
+                    rgba(224, 242, 254, 0.52) 0%,
                     rgba(125, 211, 252, 0.14) 58%,
                     rgba(255, 255, 255, 0) 100%
                 );
@@ -1457,14 +1460,15 @@ export function initBookmarkSystem(
             }
             .liquid-glass-btn:hover {
                 transform: translateY(-2px) scale(1.03);
-                border-color: rgba(255, 255, 255, 0.80);
+                border-color: rgba(255, 255, 255, 0.82);
                 background:
-                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.12) 48%, rgba(255, 255, 255, 0) 100%),
-                    radial-gradient(92% 58% at 50% 98%, rgba(186, 230, 253, 0.44) 0%, rgba(56, 189, 248, 0.14) 50%, rgba(255, 255, 255, 0) 100%),
-                    rgba(255, 255, 255, 0.06);
+                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0.12) 48%, rgba(15, 23, 42, 0) 100%),
+                    radial-gradient(92% 58% at 50% 98%, rgba(186, 230, 253, 0.44) 0%, rgba(56, 189, 248, 0.16) 50%, rgba(15, 23, 42, 0) 100%),
+                    rgba(15, 23, 42, 0.44);
                 box-shadow:
-                    0 10px 20px rgba(0, 0, 0, 0.28),
-                    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+                    0 10px 20px rgba(15, 23, 42, 0.34),
+                    0 0 0 1px rgba(15, 23, 42, 0.36),
+                    inset 0 2px 3px rgba(255, 255, 255, 0.96),
                     inset 0 -3px 6px rgba(125, 211, 252, 0.52),
                     inset 2px 0 4px rgba(255, 255, 255, 0.32),
                     inset -2px 0 4px rgba(255, 255, 255, 0.28);
@@ -1473,25 +1477,27 @@ export function initBookmarkSystem(
                 transform: scale(0.93);
             }
             .liquid-glass-btn.is-active-star {
-                border-color: rgba(253, 224, 71, 0.80);
+                border-color: rgba(253, 224, 71, 0.85);
                 background:
-                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.46) 0%, rgba(251, 191, 36, 0.14) 52%, rgba(255, 255, 255, 0) 100%),
-                    radial-gradient(92% 58% at 50% 98%, rgba(253, 230, 138, 0.42) 0%, rgba(251, 191, 36, 0.14) 54%, rgba(255, 255, 255, 0) 100%),
-                    rgba(251, 191, 36, 0.06);
+                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.42) 0%, rgba(251, 191, 36, 0.16) 52%, rgba(15, 23, 42, 0) 100%),
+                    radial-gradient(92% 58% at 50% 98%, rgba(253, 230, 138, 0.42) 0%, rgba(251, 191, 36, 0.18) 54%, rgba(15, 23, 42, 0) 100%),
+                    rgba(15, 23, 42, 0.46);
                 box-shadow:
-                    0 6px 16px rgba(245, 158, 11, 0.26),
-                    inset 0 2px 2.5px rgba(255, 255, 255, 0.95),
-                    inset 0 -2.5px 5px rgba(253, 224, 71, 0.48);
+                    0 6px 16px rgba(15, 23, 42, 0.32),
+                    0 0 0 1px rgba(180, 83, 9, 0.45),
+                    inset 0 2px 2.5px rgba(255, 255, 255, 0.94),
+                    inset 0 -2.5px 5px rgba(253, 224, 71, 0.50);
             }
             .liquid-glass-btn.is-active-search {
-                border-color: rgba(125, 211, 252, 0.88);
+                border-color: rgba(125, 211, 252, 0.90);
                 background:
-                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.48) 0%, rgba(56, 189, 248, 0.16) 52%, rgba(255, 255, 255, 0) 100%),
-                    radial-gradient(92% 58% at 50% 98%, rgba(186, 230, 253, 0.46) 0%, rgba(0, 180, 204, 0.18) 54%, rgba(255, 255, 255, 0) 100%),
-                    rgba(56, 189, 248, 0.08);
+                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.44) 0%, rgba(56, 189, 248, 0.18) 52%, rgba(15, 23, 42, 0) 100%),
+                    radial-gradient(92% 58% at 50% 98%, rgba(186, 230, 253, 0.46) 0%, rgba(0, 180, 204, 0.22) 54%, rgba(15, 23, 42, 0) 100%),
+                    rgba(15, 23, 42, 0.46);
                 box-shadow:
-                    0 6px 16px rgba(14, 165, 233, 0.30),
-                    inset 0 2px 2.5px rgba(255, 255, 255, 0.96),
+                    0 6px 16px rgba(14, 165, 233, 0.34),
+                    0 0 0 1px rgba(3, 105, 161, 0.45),
+                    inset 0 2px 2.5px rgba(255, 255, 255, 0.95),
                     inset 0 -2.5px 5px rgba(125, 211, 252, 0.54);
             }
             .liquid-glass-btn i {
@@ -1501,8 +1507,8 @@ export function initBookmarkSystem(
                 line-height: 1;
                 color: #ffffff;
                 filter:
-                    drop-shadow(0 0 2.5px rgba(15, 23, 42, 0.98))
-                    drop-shadow(0 1px 4px rgba(0, 0, 0, 0.92));
+                    drop-shadow(0 0 2px rgba(15, 23, 42, 1))
+                    drop-shadow(0 1px 3px rgba(0, 0, 0, 0.96));
                 transition: transform 0.2s ease, color 0.2s ease;
             }
             .liquid-glass-btn .liquid-btn-label {
@@ -1514,9 +1520,9 @@ export function initBookmarkSystem(
                 line-height: 1;
                 color: #ffffff;
                 text-shadow:
-                    0 0 2.5px rgba(15, 23, 42, 0.98),
-                    0 1px 3px rgba(0, 0, 0, 0.95),
-                    0 0 7px rgba(15, 23, 42, 0.85);
+                    0 0 2px rgba(15, 23, 42, 1),
+                    0 1px 3px rgba(0, 0, 0, 0.96),
+                    0 0 6px rgba(15, 23, 42, 0.90);
                 white-space: nowrap;
             }
             /* 登録ボタンの☆点灯ポップ・上昇回転＆花火パーティクル */
@@ -1900,7 +1906,7 @@ export function initBookmarkSystem(
             /* 虫眼鏡から飛び出す・吸い込まれる Liquid Glass 検索パネル */
             .liquid-search-popup {
                 position: fixed;
-                bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + 78px);
+                bottom: calc(max(72px, calc(56px + env(safe-area-inset-bottom, 0px))) + 78px);
                 left: 50%;
                 width: min(92vw, 440px);
                 z-index: 955;
@@ -2063,7 +2069,7 @@ export function initBookmarkSystem(
             }
             @media (max-width: 480px) {
                 .liquid-search-popup {
-                    bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + 66px);
+                    bottom: calc(max(72px, calc(56px + env(safe-area-inset-bottom, 0px))) + 66px);
                     padding: 10px;
                     border-radius: 22px;
                 }
@@ -3667,7 +3673,7 @@ export function initBookmarkSystem(
     };
 
     // 円形ボタンの上下左右ドラッグ移動および左右端への吸着（スナップ）制御・localStorage保存対応
-    const DOCK_BOTTOM_STORAGE_KEY = "liquid_dock_bottom_v1";
+    const DOCK_BOTTOM_STORAGE_KEY = "liquid_dock_bottom_v2";
     const DOCK_SIDE_STORAGE_KEY = "liquid_dock_side_v1";
     let customDockBottom: number | null = null;
 
