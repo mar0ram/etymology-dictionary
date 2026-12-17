@@ -19,58 +19,107 @@ interface FlashcardData {
     mlHtml: string;
 }
 
+interface WeakWordItem {
+    searchValue: string;
+    word: string;
+    numStr: string;
+    markedAt: number;
+}
+
 const BOOKMARK_STORAGE_KEY = "word_bookmarks_v1";
 const WEAK_WORDS_STORAGE_KEY = "word_weak_marks_v1";
 const SWIPE_HINT_SHOWN_STORAGE_KEY = "flashcard_swipe_hint_shown_v1";
 let swipeHintShownInMemory = false;
 let isStorageNoticeDismissed = false;
 let bookmarks: BookmarkItem[] = [];
-let weakWordSet = new Set<string>();
+let weakWords: WeakWordItem[] = [];
 
 try {
     const rawWeak = JSON.parse(localStorage.getItem(WEAK_WORDS_STORAGE_KEY) || "[]");
     if (Array.isArray(rawWeak)) {
-        weakWordSet = new Set(
-            rawWeak
-                .filter((v): v is string => typeof v === "string" && v.trim() !== "")
-                .map(v => v.trim().toLowerCase())
-        );
+        const seenWeak = new Set<string>();
+        const now = Date.now();
+        rawWeak.forEach((entry, idx) => {
+            let item: WeakWordItem | null = null;
+            if (typeof entry === "string" && entry.trim() !== "") {
+                const cleaned = entry.trim();
+                item = {
+                    searchValue: cleaned,
+                    word: cleaned,
+                    numStr: /^[0-9]+$/.test(cleaned) ? cleaned : "",
+                    markedAt: now - idx
+                };
+            } else if (entry && typeof entry === "object" && typeof entry.searchValue === "string") {
+                const sv = entry.searchValue.trim();
+                const w = typeof entry.word === "string" && entry.word.trim() ? entry.word.trim() : sv;
+                const n = typeof entry.numStr === "string" ? entry.numStr.trim() : "";
+                const ts = typeof entry.markedAt === "number" && Number.isFinite(entry.markedAt) ? entry.markedAt : now - idx;
+                if (sv) {
+                    item = { searchValue: sv, word: w, numStr: n, markedAt: ts };
+                }
+            }
+            if (!item) return;
+            const key = item.searchValue.toLowerCase();
+            if (seenWeak.has(key)) return;
+            seenWeak.add(key);
+            weakWords.push(item);
+        });
     }
 } catch {
-    weakWordSet = new Set<string>();
+    weakWords = [];
 }
 
 function saveWeakWordsToStorage(): void {
     try {
-        localStorage.setItem(WEAK_WORDS_STORAGE_KEY, JSON.stringify([...weakWordSet]));
+        localStorage.setItem(WEAK_WORDS_STORAGE_KEY, JSON.stringify(weakWords));
     } catch {
         // ストレージ上限時はメモリ上のみ保持
     }
 }
 
-function isWeakBookmark(item: BookmarkItem): boolean {
-    const valKey = item.searchValue.trim().toLowerCase();
-    const wordKey = item.word.trim().toLowerCase();
-    return weakWordSet.has(valKey) || (wordKey !== "" && weakWordSet.has(wordKey));
-}
-
-function setWeakWordState(searchValue: string, isWeak: boolean, word = ""): void {
+function isWeakEntry(searchValue: string, word = ""): boolean {
     const valKey = searchValue.trim().toLowerCase();
     const wordKey = word.trim().toLowerCase();
+    return weakWords.some(w => {
+        const wVal = w.searchValue.trim().toLowerCase();
+        const wWord = w.word.trim().toLowerCase();
+        return (
+            (valKey !== "" && (wVal === valKey || wWord === valKey)) ||
+            (wordKey !== "" && (wVal === wordKey || wWord === wordKey))
+        );
+    });
+}
+
+function setWeakWordState(searchValue: string, isWeak: boolean, word = "", numStr = ""): void {
+    const cleanVal = searchValue.trim();
+    const cleanWord = word.trim() || cleanVal;
+    const cleanNum = numStr.trim();
+    const valKey = cleanVal.toLowerCase();
+    const wordKey = cleanWord.toLowerCase();
     if (!valKey && !wordKey) return;
 
+    weakWords = weakWords.filter(w => {
+        const wVal = w.searchValue.trim().toLowerCase();
+        const wWord = w.word.trim().toLowerCase();
+        const matchVal = valKey !== "" && (wVal === valKey || wWord === valKey);
+        const matchWord = wordKey !== "" && (wVal === wordKey || wWord === wordKey);
+        return !matchVal && !matchWord;
+    });
+
     if (isWeak) {
-        if (valKey) weakWordSet.add(valKey);
-    } else {
-        if (valKey) weakWordSet.delete(valKey);
-        if (wordKey) weakWordSet.delete(wordKey);
+        weakWords.unshift({
+            searchValue: cleanVal || cleanWord,
+            word: cleanWord,
+            numStr: cleanNum,
+            markedAt: Date.now()
+        });
     }
     saveWeakWordsToStorage();
 }
 
 function clearAllWeakWords(): void {
-    if (weakWordSet.size === 0) return;
-    weakWordSet.clear();
+    if (weakWords.length === 0) return;
+    weakWords = [];
     saveWeakWordsToStorage();
 }
 
@@ -738,11 +787,60 @@ export function toggleBookmark(item: DictionaryEntry, isNumberSearch: boolean): 
     return added;
 }
 
+function isBookmarkedByEntry(searchValue: string, word = ""): boolean {
+    const valKey = searchValue.trim().toLowerCase();
+    const wordKey = word.trim().toLowerCase();
+    return bookmarks.some(b => {
+        const bVal = b.searchValue.trim().toLowerCase();
+        const bWord = b.word.trim().toLowerCase();
+        return (
+            (valKey !== "" && (bVal === valKey || bWord === valKey)) ||
+            (wordKey !== "" && (bVal === wordKey || bWord === wordKey))
+        );
+    });
+}
+
+function toggleBookmarkFromListItem(
+    searchValue: string,
+    word: string,
+    numStr: string,
+    data: DictionaryData
+): boolean {
+    const valKey = searchValue.trim().toLowerCase();
+    const wordKey = word.trim().toLowerCase();
+    const existingIdx = bookmarks.findIndex(b => {
+        const bVal = b.searchValue.trim().toLowerCase();
+        const bWord = b.word.trim().toLowerCase();
+        return (
+            (valKey !== "" && (bVal === valKey || bWord === valKey)) ||
+            (wordKey !== "" && (bVal === wordKey || bWord === wordKey))
+        );
+    });
+
+    let added = false;
+    if (existingIdx >= 0) {
+        bookmarks.splice(existingIdx, 1);
+        added = false;
+    } else {
+        const resolved = resolveBookmarkItemFromValue(searchValue || word, data, Date.now());
+        bookmarks.unshift({
+            searchValue: resolved.searchValue || searchValue || word,
+            word: resolved.word || word || searchValue,
+            numStr: resolved.numStr || numStr,
+            savedAt: Date.now()
+        });
+        added = true;
+    }
+
+    saveBookmarksToStorage();
+    updateNavBadge();
+    syncPageBookmarkButtons();
+    return added;
+}
+
 function removeBookmarkByValue(searchValue: string): void {
     const target = searchValue.trim().toLowerCase();
-    const removedItem = bookmarks.find(b => b.searchValue.trim().toLowerCase() === target);
     bookmarks = bookmarks.filter(b => b.searchValue.trim().toLowerCase() !== target);
-    setWeakWordState(target, false, removedItem ? removedItem.word : "");
     saveBookmarksToStorage();
     updateNavBadge();
     syncPageBookmarkButtons();
@@ -1103,9 +1201,37 @@ function buildFlashcardData(
     };
 }
 
-// 現在表示中の単語・熟語エントリに紐づく関連語（related* フィールド）からフラッシュカード一覧を生成
+// 現在表示中のエントリが熟語かどうかを判定
+function isCurrentDockEntryIdiom(data: DictionaryData): boolean {
+    if (!currentDockEntry || !currentDockEntry.word) return false;
+    if (currentDockIsNumber) return true;
+
+    const w = String(currentDockEntry.word).trim().toLowerCase();
+    const n =
+        currentDockEntry.num !== undefined && currentDockEntry.num !== ""
+            ? String(currentDockEntry.num).trim()
+            : "";
+
+    const matchedWord = (data.words || []).some(
+        item =>
+            item.word &&
+            String(item.word).trim().toLowerCase() === w &&
+            (!n || item.num === undefined || item.num === "" || String(item.num).trim() === n)
+    );
+    if (matchedWord) return false;
+
+    const matchedIdiom = (data.idioms || []).some(
+        item =>
+            item.word &&
+            String(item.word).trim().toLowerCase() === w &&
+            (!n || item.num === undefined || item.num === "" || String(item.num).trim() === n)
+    );
+    return matchedIdiom;
+}
+
+// 現在表示中の単語エントリに紐づく関連語（related* フィールド）からフラッシュカード一覧を生成（熟語の場合は空）
 function getCurrentRelatedCards(data: DictionaryData): FlashcardData[] {
-    if (!currentDockEntry || !currentDockEntry.word) return [];
+    if (!currentDockEntry || !currentDockEntry.word || isCurrentDockEntryIdiom(data)) return [];
 
     const wordByLower = new Map<string, DictionaryEntry>();
     const wordByNum = new Map<string, DictionaryEntry>();
@@ -4549,66 +4675,126 @@ function openBookmarkModal(
             .bookmark-list-tools-row {
                 display: flex;
                 align-items: center;
-                gap: 6px;
+                flex-wrap: nowrap;
+                gap: 8px;
                 margin-bottom: clamp(8px, 2.2vw, 10px);
                 width: 100%;
                 box-sizing: border-box;
             }
-            .bookmark-quick-search-wrap {
+            .bookmark-expand-search {
                 position: relative;
-                flex: 1 1 auto;
-                min-width: 0;
-                display: flex;
+                display: inline-flex;
                 align-items: center;
+                width: 36px;
+                height: 36px;
+                border-radius: 9999px;
+                border: 1px solid #475569;
+                background-color: #1e293b;
+                box-sizing: border-box;
+                overflow: hidden;
+                flex-shrink: 0;
+                transition:
+                    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                    border-color 0.2s ease,
+                    background-color 0.2s ease,
+                    box-shadow 0.2s ease;
             }
-            .bookmark-quick-search-icon {
-                position: absolute;
-                left: 10px;
-                font-size: 12px;
-                color: #64748b;
-                pointer-events: none;
+            .bookmark-expand-search:hover {
+                border-color: #38bdf8;
+            }
+            .bookmark-expand-search.is-open {
+                width: calc(100% - 44px);
+                border-color: #00b4cc;
+                background-color: #0f172a;
+                box-shadow: 0 0 0 2px rgba(0, 180, 204, 0.22);
+            }
+            .bookmark-expand-search.is-filtered {
+                border-color: rgba(56, 189, 248, 0.85);
+                background-color: rgba(0, 180, 204, 0.24);
+                box-shadow: 0 0 10px rgba(56, 189, 248, 0.26);
+            }
+            .bookmark-expand-search-trigger {
+                width: 34px;
+                height: 34px;
+                padding: 0;
+                border: none;
+                border-radius: 9999px;
+                background: transparent;
+                color: #38bdf8;
+                font-size: 14px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+                cursor: pointer;
+                transition: color 0.18s ease, transform 0.18s ease;
+            }
+            .bookmark-expand-search.is-filtered .bookmark-expand-search-trigger {
+                color: #e0f2fe;
+                font-size: 15px;
+            }
+            .bookmark-expand-search-trigger:active {
+                transform: scale(0.9);
             }
             .bookmark-quick-search-input {
-                width: 100%;
-                height: clamp(32px, 8vw, 35px);
-                padding: 0 28px 0 30px;
-                border-radius: 8px;
-                border: 1px solid #334155;
-                background-color: #1e293b;
+                flex: 1 1 auto;
+                min-width: 0;
+                width: 0;
+                height: 100%;
+                padding: 0;
+                border: none;
+                background: transparent;
                 color: #f8fafc;
-                font-size: clamp(12px, 3.2vw, 13px);
+                font-size: 13.5px;
                 font-weight: 500;
                 outline: none;
+                opacity: 0;
+                pointer-events: none;
                 box-sizing: border-box;
-                transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+                transition: opacity 0.22s ease;
+            }
+            .bookmark-expand-search.is-open .bookmark-quick-search-input {
+                width: auto;
+                padding: 0 6px 0 2px;
+                opacity: 1;
+                pointer-events: auto;
             }
             .bookmark-quick-search-input::placeholder {
                 color: #64748b;
             }
-            .bookmark-quick-search-input:focus {
-                border-color: #00b4cc;
-                background-color: #0f172a;
-                box-shadow: 0 0 0 2px rgba(0, 180, 204, 0.20);
-            }
-            .bookmark-quick-search-clear {
-                position: absolute;
-                right: 6px;
-                width: 20px;
-                height: 20px;
+            .bookmark-expand-search-submit {
+                height: 26px;
+                max-width: 0;
                 padding: 0;
+                margin-right: 0;
                 border: none;
-                border-radius: 999px;
-                background-color: rgba(148, 163, 184, 0.22);
-                color: #cbd5e1;
-                font-size: 12px;
-                line-height: 1;
-                display: none;
-                align-items: center;
-                justify-content: center;
+                border-radius: 9999px;
+                background-color: rgba(0, 180, 204, 0.28);
+                color: #bae6fd;
+                font-size: 11.5px;
+                font-weight: 700;
+                white-space: nowrap;
+                overflow: hidden;
+                opacity: 0;
+                pointer-events: none;
+                flex-shrink: 0;
                 cursor: pointer;
+                transition:
+                    max-width 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                    padding 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                    margin-right 0.26s cubic-bezier(0.22, 1, 0.36, 1),
+                    opacity 0.2s ease,
+                    background-color 0.15s ease;
             }
-            .bookmark-quick-search-clear:hover {
-                background-color: rgba(148, 163, 184, 0.38);
+            .bookmark-expand-search.is-open .bookmark-expand-search-submit {
+                max-width: 56px;
+                padding: 0 10px;
+                margin-right: 4px;
+                opacity: 1;
+                pointer-events: auto;
+            }
+            .bookmark-expand-search-submit:hover {
+                background-color: rgba(0, 180, 204, 0.45);
                 color: #ffffff;
             }
             .bookmark-red-sheet-btn {
@@ -4616,18 +4802,47 @@ function openBookmarkModal(
                 align-items: center;
                 justify-content: center;
                 gap: 5px;
-                height: clamp(32px, 8vw, 35px);
-                padding: 0 clamp(9px, 2.4vw, 12px);
-                border-radius: 8px;
+                width: 98px;
+                height: 36px;
+                padding: 0 12px;
+                border-radius: 9999px;
                 border: 1px solid #475569;
                 background-color: #1e293b;
                 color: #cbd5e1;
-                font-size: clamp(11px, 3vw, 12px);
+                font-size: 12px;
                 font-weight: 700;
                 white-space: nowrap;
                 flex-shrink: 0;
+                overflow: hidden;
+                box-sizing: border-box;
                 cursor: pointer;
-                transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+                transition:
+                    width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                    padding 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                    gap 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                    background-color 0.18s ease,
+                    border-color 0.18s ease,
+                    color 0.18s ease,
+                    box-shadow 0.18s ease;
+            }
+            .bookmark-red-sheet-btn.is-compact {
+                width: 36px;
+                padding: 0;
+                gap: 0;
+            }
+            .bookmark-red-sheet-label {
+                display: inline-block;
+                max-width: 64px;
+                overflow: hidden;
+                white-space: nowrap;
+                opacity: 1;
+                transition:
+                    max-width 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+                    opacity 0.2s ease;
+            }
+            .bookmark-red-sheet-btn.is-compact .bookmark-red-sheet-label {
+                max-width: 0;
+                opacity: 0;
             }
             .bookmark-red-sheet-btn:hover {
                 border-color: rgba(248, 113, 113, 0.65);
@@ -4638,6 +4853,37 @@ function openBookmarkModal(
                 border-color: #f87171;
                 color: #fee2e2;
                 box-shadow: 0 0 12px rgba(239, 68, 68, 0.28);
+            }
+            .bookmark-row-star-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                width: 30px;
+                height: 30px;
+                padding: 0;
+                border-radius: 8px;
+                border: 1px solid #334155;
+                background-color: rgba(15, 23, 42, 0.55);
+                color: #64748b;
+                font-size: 14px;
+                flex-shrink: 0;
+                cursor: pointer;
+                transition: transform 0.15s ease, color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
+            }
+            .bookmark-row-star-btn:hover {
+                border-color: rgba(251, 191, 36, 0.55);
+                color: #fde68a;
+            }
+            .bookmark-row-star-btn:active {
+                transform: scale(0.88);
+            }
+            .bookmark-row-star-btn.is-lit {
+                border-color: rgba(251, 191, 36, 0.55);
+                background-color: rgba(251, 191, 36, 0.14);
+                color: #fbbf24;
+            }
+            .bookmark-row-star-btn.is-lit i {
+                filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.65));
             }
             .bookmark-weak-badge {
                 display: inline-flex;
@@ -4922,16 +5168,21 @@ function openBookmarkModal(
     // 単語帳一覧・フラッシュカード用の状態
     let activeTab: "list" | "card" = initialTab;
     let listSortOrder: "newest" | "oldest" | "alpha" = "newest";
-    let listFilterType: "all" | "word" | "idiom" | "weak" = "all";
+    let listFilterType: "all" | "word" | "idiom" | "weak" =
+        bookmarks.length === 0 && weakWords.length > 0 ? "weak" : "all";
     let listSearchQuery = "";
+    let isSearchExpanded = false;
     let isRedSheetMode = true;
     const revealedRedSheetKeys = new Set<string>();
+    const initialDictData = getData();
+    const canShowRelatedInitially =
+        Boolean(currentDockEntry?.word) && !isCurrentDockEntryIdiom(initialDictData);
     let cardSource: "bookmarks" | "recent" | "related" =
         bookmarks.length > 0
             ? "bookmarks"
             : getRecentSearches().length > 0
                 ? "recent"
-                : getCurrentRelatedCards(getData()).length > 0
+                : canShowRelatedInitially && getCurrentRelatedCards(initialDictData).length > 0
                     ? "related"
                     : "recent";
     let cardDirection: "en-to-ja" | "ja-to-en" = "en-to-ja";
@@ -5081,7 +5332,7 @@ function openBookmarkModal(
         styleTab(cardTabBtn, false);
         bodyArea.innerHTML = "";
 
-        if (bookmarks.length === 0) {
+        if (bookmarks.length === 0 && weakWords.length === 0) {
             const emptyMsg = document.createElement("div");
             Object.assign(emptyMsg.style, {
                 textAlign: "center",
@@ -5100,222 +5351,29 @@ function openBookmarkModal(
             return;
         }
 
+        // 1段目：表示件数の右側に ？・URL・QR ボタンを必ず一列で配置
         const listHeader = document.createElement("div");
         Object.assign(listHeader.style, {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            flexWrap: "wrap",
-            rowGap: "6px",
-            gap: "8px",
-            marginBottom: "clamp(10px, 2.6vw, 12px)",
+            flexWrap: "nowrap",
+            gap: "6px",
+            marginBottom: "clamp(8px, 2.2vw, 10px)",
             padding: "0 2px"
         });
 
         const countLabel = document.createElement("div");
         Object.assign(countLabel.style, {
-            fontSize: "clamp(12px, 3.2vw, 13px)",
+            fontSize: "clamp(11.5px, 3vw, 13px)",
             fontWeight: "600",
-            color: "#94a3b8"
+            color: "#94a3b8",
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            minWidth: "0"
         });
         countLabel.innerHTML = `保存件数: <span style="color: #38bdf8; font-weight: 700;">${bookmarks.length}</span> 件`;
-
-        const clearAllBtn = document.createElement("button");
-        clearAllBtn.type = "button";
-        Object.assign(clearAllBtn.style, {
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "5px",
-            padding: "clamp(4px, 1.2vw, 6px) clamp(9px, 2.5vw, 12px)",
-            fontSize: "clamp(11px, 3vw, 12px)",
-            fontWeight: "600",
-            lineHeight: "1.2",
-            whiteSpace: "nowrap",
-            backgroundColor: "rgba(239, 68, 68, 0.15)",
-            color: "#f87171",
-            border: "1px solid rgba(239, 68, 68, 0.35)",
-            borderRadius: "6px",
-            cursor: "pointer",
-            flexShrink: "0",
-            transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
-        });
-
-        const trashIcon = document.createElement("i");
-        trashIcon.className = "fa-regular fa-trash-can";
-        trashIcon.style.fontSize = "clamp(10px, 2.8vw, 11px)";
-
-        const clearAllText = document.createElement("span");
-        clearAllText.textContent = "一括削除";
-
-        clearAllBtn.appendChild(trashIcon);
-        clearAllBtn.appendChild(clearAllText);
-
-        clearAllBtn.addEventListener("mouseenter", () => {
-            clearAllBtn.style.backgroundColor = "rgba(239, 68, 68, 0.28)";
-            clearAllBtn.style.borderColor = "rgba(248, 113, 113, 0.65)";
-            clearAllBtn.style.color = "#fecaca";
-        });
-        clearAllBtn.addEventListener("mouseleave", () => {
-            clearAllBtn.style.backgroundColor = "rgba(239, 68, 68, 0.15)";
-            clearAllBtn.style.borderColor = "rgba(239, 68, 68, 0.35)";
-            clearAllBtn.style.color = "#f87171";
-        });
-
-        clearAllBtn.addEventListener("click", (e: MouseEvent) => {
-            e.preventDefault();
-            e.stopPropagation();
-
-            const existingConfirm = document.getElementById("bookmark-clear-confirm-overlay");
-            if (existingConfirm) existingConfirm.remove();
-
-            const confirmOverlay = document.createElement("div");
-            confirmOverlay.id = "bookmark-clear-confirm-overlay";
-            Object.assign(confirmOverlay.style, {
-                position: "fixed",
-                inset: "0",
-                backgroundColor: "rgba(2, 6, 23, 0.72)",
-                backdropFilter: "blur(3px)",
-                zIndex: "10001",
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                padding: "16px",
-                boxSizing: "border-box"
-            });
-
-            const confirmBox = document.createElement("div");
-            Object.assign(confirmBox.style, {
-                width: "100%",
-                maxWidth: "340px",
-                backgroundColor: "#0f172a",
-                border: "1px solid #334155",
-                borderRadius: "12px",
-                boxShadow: "0 16px 36px rgba(0, 0, 0, 0.7)",
-                padding: "clamp(16px, 4.5vw, 22px)",
-                boxSizing: "border-box",
-                display: "flex",
-                flexDirection: "column",
-                gap: "12px",
-                textAlign: "center",
-                color: "#f8fafc"
-            });
-
-            const titleRow = document.createElement("div");
-            Object.assign(titleRow.style, {
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                fontSize: "clamp(15px, 4.2vw, 17px)",
-                fontWeight: "700",
-                color: "#f87171"
-            });
-
-            const warnIcon = document.createElement("i");
-            warnIcon.className = "fa-solid fa-triangle-exclamation";
-            const titleText = document.createElement("span");
-            titleText.textContent = "一括削除の確認";
-            titleRow.appendChild(warnIcon);
-            titleRow.appendChild(titleText);
-
-            const descText = document.createElement("div");
-            Object.assign(descText.style, {
-                fontSize: "clamp(12px, 3.4vw, 13.5px)",
-                lineHeight: "1.6",
-                color: "#cbd5e1"
-            });
-            descText.innerHTML = `保存されている <span style="color: #38bdf8; font-weight: 700;">${bookmarks.length}</span> 件の単語をすべて削除しますか？`;
-
-            const btnRow = document.createElement("div");
-            Object.assign(btnRow.style, {
-                display: "flex",
-                gap: "10px",
-                marginTop: "6px"
-            });
-
-            const cancelBtn = document.createElement("button");
-            cancelBtn.type = "button";
-            cancelBtn.textContent = "キャンセル";
-            Object.assign(cancelBtn.style, {
-                flex: "1 1 0",
-                padding: "9px 12px",
-                fontSize: "clamp(12px, 3.4vw, 13px)",
-                fontWeight: "600",
-                backgroundColor: "#1e293b",
-                color: "#cbd5e1",
-                border: "1px solid #475569",
-                borderRadius: "8px",
-                cursor: "pointer",
-                transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
-            });
-            cancelBtn.addEventListener("mouseenter", () => {
-                cancelBtn.style.backgroundColor = "#334155";
-                cancelBtn.style.color = "#ffffff";
-            });
-            cancelBtn.addEventListener("mouseleave", () => {
-                cancelBtn.style.backgroundColor = "#1e293b";
-                cancelBtn.style.color = "#cbd5e1";
-            });
-
-            const confirmDelBtn = document.createElement("button");
-            confirmDelBtn.type = "button";
-            confirmDelBtn.textContent = "すべて削除";
-            Object.assign(confirmDelBtn.style, {
-                flex: "1 1 0",
-                padding: "9px 12px",
-                fontSize: "clamp(12px, 3.4vw, 13px)",
-                fontWeight: "700",
-                backgroundColor: "rgba(239, 68, 68, 0.22)",
-                color: "#fca5a5",
-                border: "1px solid rgba(248, 113, 113, 0.55)",
-                borderRadius: "8px",
-                cursor: "pointer",
-                transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
-            });
-            confirmDelBtn.addEventListener("mouseenter", () => {
-                confirmDelBtn.style.backgroundColor = "rgba(239, 68, 68, 0.38)";
-                confirmDelBtn.style.borderColor = "#f87171";
-                confirmDelBtn.style.color = "#ffffff";
-            });
-            confirmDelBtn.addEventListener("mouseleave", () => {
-                confirmDelBtn.style.backgroundColor = "rgba(239, 68, 68, 0.22)";
-                confirmDelBtn.style.borderColor = "rgba(248, 113, 113, 0.55)";
-                confirmDelBtn.style.color = "#fca5a5";
-            });
-
-            cancelBtn.addEventListener("click", (ev: MouseEvent) => {
-                ev.preventDefault();
-                ev.stopPropagation();
-                confirmOverlay.remove();
-            });
-
-            confirmOverlay.addEventListener("click", (ev: MouseEvent) => {
-                ev.stopPropagation();
-                if (ev.target === confirmOverlay) {
-                    confirmOverlay.remove();
-                }
-            });
-
-            confirmDelBtn.addEventListener("click", (ev: MouseEvent) => {
-                ev.preventDefault();
-                ev.stopPropagation();
-                confirmOverlay.remove();
-                bookmarks = [];
-                clearAllWeakWords();
-                saveBookmarksToStorage();
-                updateNavBadge();
-                syncPageBookmarkButtons();
-                renderListView();
-            });
-
-            btnRow.appendChild(cancelBtn);
-            btnRow.appendChild(confirmDelBtn);
-            confirmBox.appendChild(titleRow);
-            confirmBox.appendChild(descText);
-            confirmBox.appendChild(btnRow);
-            confirmOverlay.appendChild(confirmBox);
-            overlay.appendChild(confirmOverlay);
-        });
 
         const copyUrlBtn = document.createElement("button");
         copyUrlBtn.type = "button";
@@ -5323,9 +5381,9 @@ function openBookmarkModal(
         Object.assign(copyUrlBtn.style, {
             display: "inline-flex",
             alignItems: "center",
-            gap: "5px",
-            padding: "clamp(4px, 1.2vw, 6px) clamp(9px, 2.5vw, 12px)",
-            fontSize: "clamp(11px, 3vw, 12px)",
+            gap: "4px",
+            padding: "clamp(4px, 1vw, 6px) clamp(7px, 2vw, 10px)",
+            fontSize: "clamp(10.5px, 2.8vw, 12px)",
             fontWeight: "600",
             lineHeight: "1.2",
             whiteSpace: "nowrap",
@@ -5340,7 +5398,7 @@ function openBookmarkModal(
 
         const copyUrlIcon = document.createElement("i");
         copyUrlIcon.className = "fa-solid fa-link";
-        copyUrlIcon.style.fontSize = "clamp(10px, 2.8vw, 11px)";
+        copyUrlIcon.style.fontSize = "clamp(10px, 2.6vw, 11px)";
 
         const copyUrlText = document.createElement("span");
         copyUrlText.textContent = "引き継ぎURL";
@@ -5364,6 +5422,11 @@ function openBookmarkModal(
         copyUrlBtn.addEventListener("click", async (e: MouseEvent) => {
             e.preventDefault();
             e.stopPropagation();
+
+            if (bookmarks.length === 0) {
+                showBookmarkToast("引き継ぎURLを発行できるお気に入り単語がありません");
+                return;
+            }
 
             const shareUrl = buildBookmarkShareUrl();
             const ok = await copyTextToClipboard(shareUrl);
@@ -5390,7 +5453,8 @@ function openBookmarkModal(
         Object.assign(headerActions.style, {
             display: "inline-flex",
             alignItems: "center",
-            gap: "6px",
+            flexWrap: "nowrap",
+            gap: "5px",
             flexShrink: "0"
         });
 
@@ -5405,10 +5469,10 @@ function openBookmarkModal(
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                width: "clamp(22px, 6vw, 26px)",
-                height: "clamp(22px, 6vw, 26px)",
+                width: "clamp(22px, 5.8vw, 25px)",
+                height: "clamp(22px, 5.8vw, 25px)",
                 padding: "0",
-                fontSize: "clamp(11px, 3vw, 12.5px)",
+                fontSize: "clamp(11px, 2.8vw, 12px)",
                 fontWeight: "800",
                 lineHeight: "1",
                 borderRadius: "999px",
@@ -5426,8 +5490,8 @@ function openBookmarkModal(
             display: "inline-flex",
             alignItems: "center",
             gap: "4px",
-            padding: "clamp(4px, 1.2vw, 6px) clamp(8px, 2.2vw, 10px)",
-            fontSize: "clamp(11px, 3vw, 12px)",
+            padding: "clamp(4px, 1vw, 6px) clamp(7px, 2vw, 10px)",
+            fontSize: "clamp(10.5px, 2.8vw, 12px)",
             fontWeight: "600",
             lineHeight: "1.2",
             whiteSpace: "nowrap",
@@ -5442,7 +5506,7 @@ function openBookmarkModal(
 
         const qrIcon = document.createElement("i");
         qrIcon.className = "fa-solid fa-qrcode";
-        qrIcon.style.fontSize = "clamp(10px, 2.8vw, 11.5px)";
+        qrIcon.style.fontSize = "clamp(10px, 2.6vw, 11.5px)";
 
         const qrText = document.createElement("span");
         qrText.textContent = "QR";
@@ -5463,22 +5527,25 @@ function openBookmarkModal(
         qrBtn.addEventListener("click", (e: MouseEvent) => {
             e.preventDefault();
             e.stopPropagation();
+            if (bookmarks.length === 0) {
+                showBookmarkToast("QRコードを作成できるお気に入り単語がありません");
+                return;
+            }
             openBookmarkQrDialog();
         });
 
         headerActions.appendChild(copyUrlBtn);
         headerActions.appendChild(qrBtn);
-        headerActions.appendChild(clearAllBtn);
 
         listHeader.appendChild(countLabel);
         listHeader.appendChild(headerActions);
         bodyArea.appendChild(listHeader);
 
-        // 自動消去対象ブラウザかつ1件以上保存時のみ、一覧トップに保護案内を配置（「？」ボタンで再表示可能）
+        // 自動消去対象ブラウザのみ、一覧トップに保護案内を配置（「？」ボタンで再表示可能）
         if (isAutoClearBrowser) {
             const noticeBox = document.createElement("div");
             Object.assign(noticeBox.style, {
-                marginBottom: "clamp(10px, 2.6vw, 12px)",
+                marginBottom: "clamp(8px, 2.2vw, 10px)",
                 padding: "clamp(8px, 2.2vw, 10px) clamp(10px, 2.8vw, 12px)",
                 borderRadius: "10px",
                 background:
@@ -5621,76 +5688,141 @@ function openBookmarkModal(
                 .filter(Boolean)
         );
 
-        const classifyBookmarkItem = (item: BookmarkItem): "word" | "idiom" => {
-            const val = item.searchValue.trim();
+        const classifyEntry = (searchValue: string, word: string): "word" | "idiom" => {
+            const val = searchValue.trim();
             if (/^[0-9]+$/.test(val) && idiomNumSet.has(val)) return "idiom";
-            const lowerWord = item.word.trim().toLowerCase();
+            const lowerWord = word.trim().toLowerCase();
             if (wordSet.has(lowerWord)) return "word";
             if (idiomWordSet.has(lowerWord)) return "idiom";
-            return item.word.trim().includes(" ") ? "idiom" : "word";
+            return word.trim().includes(" ") ? "idiom" : "word";
         };
 
-        const bookmarkEntries = bookmarks.map(item => {
-            const cardInfo = buildFlashcardData(item.searchValue, item.word, data);
-            const meaningText = cardInfo ? cardInfo.meanings.join(" / ") : "";
-            return {
-                item,
-                category: classifyBookmarkItem(item),
-                meaningText,
-                weak: isWeakBookmark(item)
-            };
-        });
-        const weakCount = bookmarkEntries.filter(e => e.weak).length;
+        interface ListRenderEntry {
+            searchValue: string;
+            word: string;
+            numStr: string;
+            sortTime: number;
+            category: "word" | "idiom";
+            meaningText: string;
+            weak: boolean;
+        }
 
-        // クイック検索ボックス＆赤シートモード切替バー
+        const buildBookmarkEntries = (): ListRenderEntry[] =>
+            bookmarks.map(item => {
+                const cardInfo = buildFlashcardData(item.searchValue, item.word, data);
+                return {
+                    searchValue: item.searchValue,
+                    word: item.word,
+                    numStr: item.numStr,
+                    sortTime: item.savedAt || 0,
+                    category: classifyEntry(item.searchValue, item.word),
+                    meaningText: cardInfo ? cardInfo.meanings.join(" / ") : "",
+                    weak: isWeakEntry(item.searchValue, item.word)
+                };
+            });
+
+        const buildWeakEntries = (): ListRenderEntry[] =>
+            weakWords.map(w => {
+                const matchedBm = bookmarks.find(b => {
+                    const bv = b.searchValue.trim().toLowerCase();
+                    const bw = b.word.trim().toLowerCase();
+                    const wv = w.searchValue.trim().toLowerCase();
+                    const ww = w.word.trim().toLowerCase();
+                    return bv === wv || bw === ww || bv === ww || bw === wv;
+                });
+                const resolved = matchedBm || resolveBookmarkItemFromValue(w.searchValue || w.word, data, w.markedAt);
+                const sv = matchedBm ? matchedBm.searchValue : (resolved.searchValue || w.searchValue);
+                const wd = matchedBm ? matchedBm.word : (resolved.word || w.word);
+                const nm = matchedBm ? matchedBm.numStr : (resolved.numStr || w.numStr);
+                const cardInfo = buildFlashcardData(sv, wd, data);
+                return {
+                    searchValue: sv,
+                    word: wd,
+                    numStr: nm,
+                    sortTime: w.markedAt || 0,
+                    category: classifyEntry(sv, wd),
+                    meaningText: cardInfo ? cardInfo.meanings.join(" / ") : "",
+                    weak: true
+                };
+            });
+
+        // 2段目：虫眼鏡丸ボタン（展開→楕円検索窓→検索実行で丸いバツボタン）＋赤シートボタン（連動して右移動＆丸目アイコン化）
         const toolsRow = document.createElement("div");
         toolsRow.className = "bookmark-list-tools-row";
 
-        const quickSearchWrap = document.createElement("div");
-        quickSearchWrap.className = "bookmark-quick-search-wrap";
+        const expandSearchBox = document.createElement("div");
+        expandSearchBox.className = "bookmark-expand-search";
 
-        const quickSearchIcon = document.createElement("i");
-        quickSearchIcon.className = "fa-solid fa-magnifying-glass bookmark-quick-search-icon";
+        const searchTriggerBtn = document.createElement("button");
+        searchTriggerBtn.type = "button";
+        searchTriggerBtn.className = "bookmark-expand-search-trigger";
+
+        const searchTriggerIcon = document.createElement("i");
+        searchTriggerBtn.appendChild(searchTriggerIcon);
 
         const quickSearchInput = document.createElement("input");
         quickSearchInput.type = "text";
         quickSearchInput.className = "bookmark-quick-search-input";
-        quickSearchInput.placeholder = "単語・意味で絞り込み...";
+        quickSearchInput.placeholder = "単語・意味を検索...";
         quickSearchInput.autocomplete = "off";
         quickSearchInput.autocapitalize = "off";
         quickSearchInput.spellcheck = false;
+        quickSearchInput.enterKeyHint = "search";
         quickSearchInput.value = listSearchQuery;
 
-        const clearSearchBtn = document.createElement("button");
-        clearSearchBtn.type = "button";
-        clearSearchBtn.className = "bookmark-quick-search-clear";
-        clearSearchBtn.setAttribute("aria-label", "検索条件をクリア");
-        clearSearchBtn.textContent = "×";
-        clearSearchBtn.style.display = listSearchQuery ? "inline-flex" : "none";
+        const searchSubmitBtn = document.createElement("button");
+        searchSubmitBtn.type = "button";
+        searchSubmitBtn.className = "bookmark-expand-search-submit";
+        searchSubmitBtn.textContent = "検索";
 
-        quickSearchWrap.appendChild(quickSearchIcon);
-        quickSearchWrap.appendChild(quickSearchInput);
-        quickSearchWrap.appendChild(clearSearchBtn);
+        expandSearchBox.appendChild(searchTriggerBtn);
+        expandSearchBox.appendChild(quickSearchInput);
+        expandSearchBox.appendChild(searchSubmitBtn);
 
         const redSheetBtn = document.createElement("button");
         redSheetBtn.type = "button";
         redSheetBtn.className = `bookmark-red-sheet-btn${isRedSheetMode ? " is-active" : ""}`;
         redSheetBtn.title = "日本語訳を赤シートで隠し、タップした行だけ確認できます";
 
+        const redSheetIcon = document.createElement("i");
+        const redSheetLabel = document.createElement("span");
+        redSheetLabel.className = "bookmark-red-sheet-label";
+        redSheetLabel.textContent = "赤シート";
+        redSheetBtn.appendChild(redSheetIcon);
+        redSheetBtn.appendChild(redSheetLabel);
+
         const syncRedSheetBtn = (): void => {
             redSheetBtn.classList.toggle("is-active", isRedSheetMode);
             redSheetBtn.setAttribute("aria-pressed", String(isRedSheetMode));
-            redSheetBtn.innerHTML = isRedSheetMode
-                ? `<i class="fa-solid fa-eye-slash"></i><span>赤シート</span>`
-                : `<i class="fa-solid fa-eye"></i><span>赤シート</span>`;
+            redSheetIcon.className = isRedSheetMode ? "fa-solid fa-eye-slash" : "fa-solid fa-eye";
         };
         syncRedSheetBtn();
 
-        toolsRow.appendChild(quickSearchWrap);
+        const syncSearchBarUi = (): void => {
+            const hasQuery = listSearchQuery.trim() !== "";
+            const isFilteredClosed = !isSearchExpanded && hasQuery;
+
+            expandSearchBox.classList.toggle("is-open", isSearchExpanded);
+            expandSearchBox.classList.toggle("is-filtered", isFilteredClosed);
+            redSheetBtn.classList.toggle("is-compact", isSearchExpanded);
+
+            if (isFilteredClosed) {
+                searchTriggerIcon.className = "fa-solid fa-xmark";
+                searchTriggerBtn.title = `検索「${listSearchQuery.trim()}」を解除`;
+                searchTriggerBtn.setAttribute("aria-label", "検索を解除");
+            } else {
+                searchTriggerIcon.className = "fa-solid fa-magnifying-glass";
+                searchTriggerBtn.title = isSearchExpanded ? "検索を実行" : "単語・意味を検索";
+                searchTriggerBtn.setAttribute("aria-label", isSearchExpanded ? "検索を実行" : "単語・意味を検索");
+            }
+        };
+        syncSearchBarUi();
+
+        toolsRow.appendChild(expandSearchBox);
         toolsRow.appendChild(redSheetBtn);
         bodyArea.appendChild(toolsRow);
 
-        // 絞り込み（すべて / 単語 / 熟語 / 苦手）＆並び替え（新しい順 / 古い順 / A→Z）バー
+        // 3段目：絞り込みタブ（すべて / 単語 / 熟語 / 苦手）＆順序タブ（新しい順 / 古い順 / A→Z）
         const filterSortBar = document.createElement("div");
         Object.assign(filterSortBar.style, {
             display: "flex",
@@ -5705,7 +5837,11 @@ function openBookmarkModal(
             items: { value: T; label: string }[],
             initialValue: T,
             onSelect: (val: T) => void
-        ): { element: HTMLElement; syncSlider: (animate: boolean) => void } => {
+        ): {
+            element: HTMLElement;
+            syncSlider: (animate: boolean) => void;
+            setLabel: (val: T, newLabel: string) => void;
+        } => {
             let currentVal: T = initialValue;
             const group = document.createElement("div");
             Object.assign(group.style, {
@@ -5802,7 +5938,15 @@ function openBookmarkModal(
                 group.appendChild(btn);
             });
 
-            return { element: group, syncSlider };
+            const setLabel = (val: T, newLabel: string): void => {
+                const btn = btnMap.get(val);
+                if (btn) {
+                    btn.textContent = newLabel;
+                    syncSlider(false);
+                }
+            };
+
+            return { element: group, syncSlider, setLabel };
         };
 
         const filterGroupObj = createPillGroup<"all" | "word" | "idiom" | "weak">(
@@ -5810,7 +5954,7 @@ function openBookmarkModal(
                 { value: "all", label: "すべて" },
                 { value: "word", label: "単語" },
                 { value: "idiom", label: "熟語" },
-                { value: "weak", label: weakCount > 0 ? `苦手 (${weakCount})` : "苦手" }
+                { value: "weak", label: weakWords.length > 0 ? `苦手 (${weakWords.length})` : "苦手" }
             ],
             listFilterType,
             val => {
@@ -5836,6 +5980,233 @@ function openBookmarkModal(
         filterSortBar.appendChild(sortGroupObj.element);
         bodyArea.appendChild(filterSortBar);
 
+        // 4段目：右端にゴミ箱アイコンの「一括削除」ボタンを配置
+        const bulkActionRow = document.createElement("div");
+        Object.assign(bulkActionRow.style, {
+            display: "flex",
+            justifyContent: "flex-end",
+            alignItems: "center",
+            marginBottom: "clamp(8px, 2.2vw, 10px)"
+        });
+
+        const clearAllBtn = document.createElement("button");
+        clearAllBtn.type = "button";
+        Object.assign(clearAllBtn.style, {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "5px",
+            padding: "clamp(4px, 1.2vw, 6px) clamp(9px, 2.5vw, 12px)",
+            fontSize: "clamp(11px, 3vw, 12px)",
+            fontWeight: "600",
+            lineHeight: "1.2",
+            whiteSpace: "nowrap",
+            backgroundColor: "rgba(239, 68, 68, 0.15)",
+            color: "#f87171",
+            border: "1px solid rgba(239, 68, 68, 0.35)",
+            borderRadius: "6px",
+            cursor: "pointer",
+            flexShrink: "0",
+            transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease"
+        });
+
+        const trashIcon = document.createElement("i");
+        trashIcon.className = "fa-regular fa-trash-can";
+        trashIcon.style.fontSize = "clamp(10px, 2.8vw, 11px)";
+
+        const clearAllText = document.createElement("span");
+        clearAllText.textContent = "一括削除";
+
+        clearAllBtn.appendChild(trashIcon);
+        clearAllBtn.appendChild(clearAllText);
+
+        clearAllBtn.addEventListener("mouseenter", () => {
+            if (clearAllBtn.disabled) return;
+            clearAllBtn.style.backgroundColor = "rgba(239, 68, 68, 0.28)";
+            clearAllBtn.style.borderColor = "rgba(248, 113, 113, 0.65)";
+            clearAllBtn.style.color = "#fecaca";
+        });
+        clearAllBtn.addEventListener("mouseleave", () => {
+            clearAllBtn.style.backgroundColor = "rgba(239, 68, 68, 0.15)";
+            clearAllBtn.style.borderColor = "rgba(239, 68, 68, 0.35)";
+            clearAllBtn.style.color = "#f87171";
+        });
+
+        const syncClearAllBtnState = (): void => {
+            const targetCount = listFilterType === "weak" ? weakWords.length : bookmarks.length;
+            const disabled = targetCount === 0;
+            clearAllBtn.disabled = disabled;
+            clearAllBtn.style.opacity = disabled ? "0.42" : "1";
+            clearAllBtn.style.cursor = disabled ? "not-allowed" : "pointer";
+        };
+
+        clearAllBtn.addEventListener("click", (e: MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const isWeakMode = listFilterType === "weak";
+            const targetCount = isWeakMode ? weakWords.length : bookmarks.length;
+            if (targetCount === 0) return;
+
+            const existingConfirm = document.getElementById("bookmark-clear-confirm-overlay");
+            if (existingConfirm) existingConfirm.remove();
+
+            const confirmOverlay = document.createElement("div");
+            confirmOverlay.id = "bookmark-clear-confirm-overlay";
+            Object.assign(confirmOverlay.style, {
+                position: "fixed",
+                inset: "0",
+                backgroundColor: "rgba(2, 6, 23, 0.72)",
+                backdropFilter: "blur(3px)",
+                zIndex: "10001",
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                padding: "16px",
+                boxSizing: "border-box"
+            });
+
+            const confirmBox = document.createElement("div");
+            Object.assign(confirmBox.style, {
+                width: "100%",
+                maxWidth: "340px",
+                backgroundColor: "#0f172a",
+                border: "1px solid #334155",
+                borderRadius: "12px",
+                boxShadow: "0 16px 36px rgba(0, 0, 0, 0.7)",
+                padding: "clamp(16px, 4.5vw, 22px)",
+                boxSizing: "border-box",
+                display: "flex",
+                flexDirection: "column",
+                gap: "12px",
+                textAlign: "center",
+                color: "#f8fafc"
+            });
+
+            const titleRow = document.createElement("div");
+            Object.assign(titleRow.style, {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                fontSize: "clamp(15px, 4.2vw, 17px)",
+                fontWeight: "700",
+                color: "#f87171"
+            });
+
+            const warnIcon = document.createElement("i");
+            warnIcon.className = "fa-solid fa-triangle-exclamation";
+            const titleText = document.createElement("span");
+            titleText.textContent = "一括削除の確認";
+            titleRow.appendChild(warnIcon);
+            titleRow.appendChild(titleText);
+
+            const descText = document.createElement("div");
+            Object.assign(descText.style, {
+                fontSize: "clamp(12px, 3.4vw, 13.5px)",
+                lineHeight: "1.6",
+                color: "#cbd5e1"
+            });
+            descText.innerHTML = isWeakMode
+                ? `苦手な単語 <span style="color: #fca5a5; font-weight: 700;">${weakWords.length}</span> 件の記録をすべて削除しますか？`
+                : `保存されている <span style="color: #38bdf8; font-weight: 700;">${bookmarks.length}</span> 件の単語をすべて削除しますか？`;
+
+            const btnRow = document.createElement("div");
+            Object.assign(btnRow.style, {
+                display: "flex",
+                gap: "10px",
+                marginTop: "6px"
+            });
+
+            const cancelBtn = document.createElement("button");
+            cancelBtn.type = "button";
+            cancelBtn.textContent = "キャンセル";
+            Object.assign(cancelBtn.style, {
+                flex: "1 1 0",
+                padding: "9px 12px",
+                fontSize: "clamp(12px, 3.4vw, 13px)",
+                fontWeight: "600",
+                backgroundColor: "#1e293b",
+                color: "#cbd5e1",
+                border: "1px solid #475569",
+                borderRadius: "8px",
+                cursor: "pointer",
+                transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+            });
+            cancelBtn.addEventListener("mouseenter", () => {
+                cancelBtn.style.backgroundColor = "#334155";
+                cancelBtn.style.color = "#ffffff";
+            });
+            cancelBtn.addEventListener("mouseleave", () => {
+                cancelBtn.style.backgroundColor = "#1e293b";
+                cancelBtn.style.color = "#cbd5e1";
+            });
+
+            const confirmDelBtn = document.createElement("button");
+            confirmDelBtn.type = "button";
+            confirmDelBtn.textContent = "すべて削除";
+            Object.assign(confirmDelBtn.style, {
+                flex: "1 1 0",
+                padding: "9px 12px",
+                fontSize: "clamp(12px, 3.4vw, 13px)",
+                fontWeight: "700",
+                backgroundColor: "rgba(239, 68, 68, 0.22)",
+                color: "#fca5a5",
+                border: "1px solid rgba(248, 113, 113, 0.55)",
+                borderRadius: "8px",
+                cursor: "pointer",
+                transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+            });
+            confirmDelBtn.addEventListener("mouseenter", () => {
+                confirmDelBtn.style.backgroundColor = "rgba(239, 68, 68, 0.38)";
+                confirmDelBtn.style.borderColor = "#f87171";
+                confirmDelBtn.style.color = "#ffffff";
+            });
+            confirmDelBtn.addEventListener("mouseleave", () => {
+                confirmDelBtn.style.backgroundColor = "rgba(239, 68, 68, 0.22)";
+                confirmDelBtn.style.borderColor = "rgba(248, 113, 113, 0.55)";
+                confirmDelBtn.style.color = "#fca5a5";
+            });
+
+            cancelBtn.addEventListener("click", (ev: MouseEvent) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                confirmOverlay.remove();
+            });
+
+            confirmOverlay.addEventListener("click", (ev: MouseEvent) => {
+                ev.stopPropagation();
+                if (ev.target === confirmOverlay) {
+                    confirmOverlay.remove();
+                }
+            });
+
+            confirmDelBtn.addEventListener("click", (ev: MouseEvent) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                confirmOverlay.remove();
+                if (isWeakMode) {
+                    clearAllWeakWords();
+                } else {
+                    bookmarks = [];
+                    saveBookmarksToStorage();
+                    updateNavBadge();
+                    syncPageBookmarkButtons();
+                }
+                renderListView();
+            });
+
+            btnRow.appendChild(cancelBtn);
+            btnRow.appendChild(confirmDelBtn);
+            confirmBox.appendChild(titleRow);
+            confirmBox.appendChild(descText);
+            confirmBox.appendChild(btnRow);
+            confirmOverlay.appendChild(confirmBox);
+            overlay.appendChild(confirmOverlay);
+        });
+
+        bulkActionRow.appendChild(clearAllBtn);
+        bodyArea.appendChild(bulkActionRow);
+
         const syncBothPillSliders = (): void => {
             filterGroupObj.syncSlider(false);
             sortGroupObj.syncSlider(false);
@@ -5857,18 +6228,19 @@ function openBookmarkModal(
             const trimmedQuery = listSearchQuery.trim();
             const lowerQuery = trimmedQuery.toLowerCase();
 
-            const displayedEntries = bookmarkEntries
+            const sourceEntries =
+                listFilterType === "weak" ? buildWeakEntries() : buildBookmarkEntries();
+
+            const displayedEntries = sourceEntries
                 .filter(entry => {
-                    if (listFilterType === "weak") {
-                        if (!entry.weak) return false;
-                    } else if (listFilterType !== "all" && entry.category !== listFilterType) {
-                        return false;
+                    if (listFilterType === "word" || listFilterType === "idiom") {
+                        if (entry.category !== listFilterType) return false;
                     }
 
                     if (lowerQuery) {
-                        const hitWord = entry.item.word.toLowerCase().includes(lowerQuery);
-                        const hitNum = entry.item.numStr.toLowerCase().includes(lowerQuery);
-                        const hitVal = entry.item.searchValue.toLowerCase().includes(lowerQuery);
+                        const hitWord = entry.word.toLowerCase().includes(lowerQuery);
+                        const hitNum = entry.numStr.toLowerCase().includes(lowerQuery);
+                        const hitVal = entry.searchValue.toLowerCase().includes(lowerQuery);
                         const hitMeaning = entry.meaningText.toLowerCase().includes(lowerQuery);
                         if (!hitWord && !hitNum && !hitVal && !hitMeaning) {
                             return false;
@@ -5879,19 +6251,30 @@ function openBookmarkModal(
                 .slice()
                 .sort((a, b) => {
                     if (listSortOrder === "oldest") {
-                        return (a.item.savedAt || 0) - (b.item.savedAt || 0);
+                        return (a.sortTime || 0) - (b.sortTime || 0);
                     }
                     if (listSortOrder === "alpha") {
-                        return a.item.word.localeCompare(b.item.word, "en", { sensitivity: "base" });
+                        return a.word.localeCompare(b.word, "en", { sensitivity: "base" });
                     }
-                    return (b.item.savedAt || 0) - (a.item.savedAt || 0);
+                    return (b.sortTime || 0) - (a.sortTime || 0);
                 });
 
-            if (listFilterType !== "all" || trimmedQuery !== "") {
+            if (listFilterType === "weak") {
+                countLabel.innerHTML =
+                    trimmedQuery !== ""
+                        ? `苦手: <span style="color: #fca5a5; font-weight: 700;">${displayedEntries.length}</span> / ${weakWords.length} 件`
+                        : `苦手件数: <span style="color: #fca5a5; font-weight: 700;">${weakWords.length}</span> 件`;
+            } else if (listFilterType !== "all" || trimmedQuery !== "") {
                 countLabel.innerHTML = `表示: <span style="color: #38bdf8; font-weight: 700;">${displayedEntries.length}</span> / ${bookmarks.length} 件`;
             } else {
                 countLabel.innerHTML = `保存件数: <span style="color: #38bdf8; font-weight: 700;">${bookmarks.length}</span> 件`;
             }
+
+            filterGroupObj.setLabel(
+                "weak",
+                weakWords.length > 0 ? `苦手 (${weakWords.length})` : "苦手"
+            );
+            syncClearAllBtnState();
 
             if (displayedEntries.length === 0) {
                 const noMatch = document.createElement("div");
@@ -5920,8 +6303,8 @@ function openBookmarkModal(
             }
 
             displayedEntries.forEach(entry => {
-                const { item, meaningText, weak } = entry;
-                const itemKey = item.searchValue.trim().toLowerCase();
+                const { searchValue, word, numStr, meaningText, weak } = entry;
+                const itemKey = searchValue.trim().toLowerCase();
 
                 const row = document.createElement("div");
                 Object.assign(row.style, {
@@ -5933,7 +6316,7 @@ function openBookmarkModal(
                     border: "1px solid #334155",
                     borderRadius: "10px",
                     cursor: "pointer",
-                    gap: "clamp(8px, 2.5vw, 12px)",
+                    gap: "clamp(8px, 2.2vw, 10px)",
                     boxSizing: "border-box",
                     transition: "border-color 0.15s ease, background-color 0.15s ease"
                 });
@@ -5943,6 +6326,38 @@ function openBookmarkModal(
                 });
                 row.addEventListener("mouseleave", () => {
                     row.style.borderColor = "#334155";
+                });
+
+                // お気に入り登録状態を示す☆マーク（点灯＝お気に入り済／消灯＝未登録、クリックで登録・解除）
+                const rowStarBtn = document.createElement("button");
+                rowStarBtn.type = "button";
+                rowStarBtn.className = "bookmark-row-star-btn";
+
+                const syncRowStar = (): void => {
+                    const fav = isBookmarkedByEntry(searchValue, word);
+                    rowStarBtn.classList.toggle("is-lit", fav);
+                    rowStarBtn.title = fav ? "お気に入り登録済み（クリックで解除）" : "お気に入りに登録";
+                    rowStarBtn.setAttribute("aria-label", fav ? "お気に入りから解除" : "お気に入りに登録");
+                    rowStarBtn.innerHTML = fav
+                        ? `<i class="fa-solid fa-star"></i>`
+                        : `<i class="fa-regular fa-star"></i>`;
+                };
+                syncRowStar();
+
+                rowStarBtn.addEventListener("click", (ev: MouseEvent) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    const added = toggleBookmarkFromListItem(searchValue, word, numStr, data);
+                    syncRowStar();
+                    if (listFilterType !== "weak" && !added) {
+                        if (bookmarks.length === 0 && weakWords.length === 0) {
+                            renderListView();
+                        } else {
+                            renderListRows();
+                        }
+                    } else {
+                        syncClearAllBtnState();
+                    }
                 });
 
                 const leftCol = document.createElement("div");
@@ -5975,7 +6390,7 @@ function openBookmarkModal(
                     overflow: "hidden",
                     textOverflow: "ellipsis"
                 });
-                wordTextSpan.textContent = item.numStr ? `${item.numStr}. ${item.word}` : item.word;
+                wordTextSpan.textContent = numStr ? `${numStr}. ${word}` : word;
                 wordLine.appendChild(wordTextSpan);
 
                 if (weak) {
@@ -6051,35 +6466,87 @@ function openBookmarkModal(
 
                 delBtn.addEventListener("click", (e: MouseEvent) => {
                     e.stopPropagation();
-                    removeBookmarkByValue(item.searchValue);
-                    renderListView();
+                    if (listFilterType === "weak") {
+                        setWeakWordState(searchValue, false, word, numStr);
+                    } else {
+                        removeBookmarkByValue(searchValue);
+                    }
+                    if (bookmarks.length === 0 && weakWords.length === 0) {
+                        renderListView();
+                    } else {
+                        renderListRows();
+                    }
                 });
 
                 row.addEventListener("click", () => {
                     closeModal();
-                    onSelectWord(item.searchValue);
+                    onSelectWord(searchValue);
                 });
 
+                row.appendChild(rowStarBtn);
                 row.appendChild(leftCol);
                 row.appendChild(delBtn);
                 listEl.appendChild(row);
             });
         };
 
+        const commitAndCollapseSearch = (): void => {
+            listSearchQuery = quickSearchInput.value.trim();
+            quickSearchInput.value = listSearchQuery;
+            isSearchExpanded = false;
+            quickSearchInput.blur();
+            syncSearchBarUi();
+            renderListRows();
+        };
+
+        searchTriggerBtn.addEventListener("click", (ev: MouseEvent) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (isSearchExpanded) {
+                commitAndCollapseSearch();
+                return;
+            }
+            if (listSearchQuery.trim() !== "") {
+                // 丸いバツボタン押下：検索解除して虫眼鏡丸ボタンへ戻す
+                listSearchQuery = "";
+                quickSearchInput.value = "";
+                syncSearchBarUi();
+                renderListRows();
+                return;
+            }
+            // 丸い虫眼鏡ボタン押下：右へグイーンと伸ばして検索窓を展開
+            isSearchExpanded = true;
+            syncSearchBarUi();
+            setTimeout(() => {
+                if (isSearchExpanded && quickSearchInput.isConnected) {
+                    quickSearchInput.focus();
+                }
+            }, 60);
+        });
+
+        searchSubmitBtn.addEventListener("click", (ev: MouseEvent) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            commitAndCollapseSearch();
+        });
+
         quickSearchInput.addEventListener("input", () => {
             listSearchQuery = quickSearchInput.value;
-            clearSearchBtn.style.display = listSearchQuery ? "inline-flex" : "none";
             renderListRows();
         });
 
-        clearSearchBtn.addEventListener("click", (ev: MouseEvent) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            listSearchQuery = "";
-            quickSearchInput.value = "";
-            clearSearchBtn.style.display = "none";
-            renderListRows();
-            quickSearchInput.focus();
+        quickSearchInput.addEventListener("keydown", (ev: KeyboardEvent) => {
+            if (ev.key === "Enter") {
+                ev.preventDefault();
+                ev.stopPropagation();
+                commitAndCollapseSearch();
+            } else if (ev.key === "Escape") {
+                ev.preventDefault();
+                ev.stopPropagation();
+                isSearchExpanded = false;
+                quickSearchInput.blur();
+                syncSearchBarUi();
+            }
         });
 
         redSheetBtn.addEventListener("click", (ev: MouseEvent) => {
@@ -6098,6 +6565,12 @@ function openBookmarkModal(
     const rebuildDeck = (customDeck?: FlashcardData[], retryMode = false): void => {
         const data = getData();
         const recent = getRecentSearches();
+
+        const canShowRelated =
+            Boolean(currentDockEntry?.word) && !isCurrentDockEntryIdiom(data);
+        if (!customDeck && cardSource === "related" && !canShowRelated) {
+            cardSource = bookmarks.length > 0 ? "bookmarks" : "recent";
+        }
 
         if (customDeck) {
             deck = [...customDeck];
@@ -6366,13 +6839,28 @@ function openBookmarkModal(
             return wrapper;
         };
 
-        const relatedCardsCount = getCurrentRelatedCards(getData()).length;
+        const currentDictData = getData();
+        const currentWordName = currentDockEntry?.word ? String(currentDockEntry.word).trim() : "";
+        const canShowRelatedSource =
+            Boolean(currentWordName) && !isCurrentDockEntryIdiom(currentDictData);
+        if (cardSource === "related" && !canShowRelatedSource) {
+            cardSource = bookmarks.length > 0 ? "bookmarks" : "recent";
+        }
+
+        const sourceOptions: { value: "bookmarks" | "recent" | "related"; label: string }[] = [
+            { value: "bookmarks", label: `★ 保存した単語 (${bookmarks.length})` },
+            { value: "recent", label: `最近の検索履歴 (${getRecentSearches().length})` }
+        ];
+        if (canShowRelatedSource) {
+            const relatedCardsCount = getCurrentRelatedCards(currentDictData).length;
+            sourceOptions.push({
+                value: "related",
+                label: `${currentWordName}の関連語 (${relatedCardsCount})`
+            });
+        }
+
         const sourceDropdown = createCustomDropdown<"bookmarks" | "recent" | "related">(
-            [
-                { value: "bookmarks", label: `★ 保存した単語 (${bookmarks.length})` },
-                { value: "recent", label: `最近の検索履歴 (${getRecentSearches().length})` },
-                { value: "related", label: `表示中の関連語 (${relatedCardsCount})` }
-            ],
+            sourceOptions,
             cardSource,
             newVal => {
                 cardSource = newVal;
@@ -8110,7 +8598,7 @@ function openBookmarkModal(
             const cur = deck[currentCardIndex];
             if (!cur) return;
             cardResults.set(cur.searchValue.toLowerCase(), status);
-            setWeakWordState(cur.searchValue, status === "again", cur.word);
+            setWeakWordState(cur.searchValue, status === "again", cur.word, cur.numStr);
             updateProgressUi();
             if (syncJudgeButtonsUi) syncJudgeButtonsUi();
 
@@ -8232,7 +8720,7 @@ function openBookmarkModal(
         const cascadeTargets: HTMLElement[] = [];
         const bodyChildren = Array.from(bodyArea.children) as HTMLElement[];
 
-        if (bookmarks.length === 0) {
+        if (bookmarks.length === 0 && weakWords.length === 0) {
             bodyChildren.forEach(el => cascadeTargets.push(el));
         } else if (bodyChildren.length > 0) {
             const listContainer = bodyChildren[bodyChildren.length - 1];
