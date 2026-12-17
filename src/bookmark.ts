@@ -1064,7 +1064,7 @@ export function initBookmarkSystem(
                     transform: scale(1) rotate(0deg);
                 }
             }
-            .liquid-search-beam-layer {
+                        .liquid-search-beam-layer {
                 position: fixed;
                 inset: 0;
                 width: 100vw;
@@ -1073,7 +1073,6 @@ export function initBookmarkSystem(
                 pointer-events: none;
                 overflow: visible;
                 opacity: 0;
-                mix-blend-mode: screen;
             }
             .liquid-search-spark {
                 position: fixed;
@@ -1512,26 +1511,26 @@ export function initBookmarkSystem(
     searchBeamSvg.innerHTML = `
         <defs>
             <linearGradient id="liquid-beam-outer-grad" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="rgba(186, 230, 253, 0.80)" />
-                <stop offset="32%" stop-color="rgba(56, 189, 248, 0.52)" />
-                <stop offset="78%" stop-color="rgba(0, 180, 204, 0.34)" />
-                <stop offset="100%" stop-color="rgba(56, 189, 248, 0.24)" />
+                <stop offset="0%" stop-color="rgba(2, 132, 199, 0.88)" />
+                <stop offset="35%" stop-color="rgba(14, 165, 233, 0.68)" />
+                <stop offset="78%" stop-color="rgba(0, 164, 183, 0.48)" />
+                <stop offset="100%" stop-color="rgba(2, 132, 199, 0.34)" />
             </linearGradient>
             <linearGradient id="liquid-beam-core-grad" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="rgba(255, 255, 255, 0.94)" />
-                <stop offset="36%" stop-color="rgba(125, 211, 252, 0.56)" />
-                <stop offset="80%" stop-color="rgba(56, 189, 248, 0.30)" />
-                <stop offset="100%" stop-color="rgba(125, 211, 252, 0.20)" />
+                <stop offset="0%" stop-color="rgba(224, 242, 254, 0.90)" />
+                <stop offset="35%" stop-color="rgba(56, 189, 248, 0.62)" />
+                <stop offset="78%" stop-color="rgba(14, 165, 233, 0.36)" />
+                <stop offset="100%" stop-color="rgba(56, 189, 248, 0.22)" />
             </linearGradient>
             <radialGradient id="liquid-beam-source-grad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="rgba(255, 255, 255, 0.96)" />
-                <stop offset="45%" stop-color="rgba(125, 211, 252, 0.62)" />
-                <stop offset="100%" stop-color="rgba(56, 189, 248, 0)" />
+                <stop offset="0%" stop-color="rgba(255, 255, 255, 0.95)" />
+                <stop offset="42%" stop-color="rgba(56, 189, 248, 0.72)" />
+                <stop offset="100%" stop-color="rgba(2, 132, 199, 0)" />
             </radialGradient>
             <radialGradient id="liquid-beam-halo-grad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="rgba(186, 230, 253, 0.46)" />
-                <stop offset="55%" stop-color="rgba(56, 189, 248, 0.24)" />
-                <stop offset="100%" stop-color="rgba(0, 180, 204, 0)" />
+                <stop offset="0%" stop-color="rgba(14, 165, 233, 0.50)" />
+                <stop offset="55%" stop-color="rgba(0, 180, 204, 0.28)" />
+                <stop offset="100%" stop-color="rgba(2, 132, 199, 0)" />
             </radialGradient>
             <filter id="liquid-beam-soft-blur" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
                 <feGaussianBlur stdDeviation="9" />

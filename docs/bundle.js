@@ -682,7 +682,7 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                     transform: scale(1) rotate(0deg);
                 }
             }
-            .liquid-search-beam-layer {
+                        .liquid-search-beam-layer {
                 position: fixed;
                 inset: 0;
                 width: 100vw;
@@ -691,7 +691,6 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 pointer-events: none;
                 overflow: visible;
                 opacity: 0;
-                mix-blend-mode: screen;
             }
             .liquid-search-spark {
                 position: fixed;
@@ -1041,26 +1040,26 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
         `,document.head.appendChild(e)}let _=document.getElementById(`liquidGlassBottomDock`);_&&_.remove();let v=document.getElementById(`liquidGlassSearchPopup`);v&&v.remove();let y=document.getElementById(`liquidGlassSearchBeam`);y&&y.remove(),B=document.createElement(`nav`),B.id=`liquidGlassBottomDock`,B.className=`liquid-glass-dock is-expanded`,B.setAttribute(`aria-label`,`クイックアクション`),[`pointerdown`,`mousedown`,`touchstart`,`touchend`,`click`].forEach(e=>{B.addEventListener(e,e=>{e.stopPropagation()})});let b=(e,t)=>{let n=document.createElement(`button`);n.type=`button`,n.className=`liquid-glass-btn`;let r=document.createElement(`i`);r.className=e;let i=document.createElement(`span`);return i.className=`liquid-btn-label`,i.textContent=t,n.appendChild(r),n.appendChild(i),n},x=document.createElement(`div`);x.id=`liquidGlassSearchPopup`,x.className=`liquid-search-popup`,[`pointerdown`,`mousedown`,`touchstart`,`click`].forEach(e=>{x.addEventListener(e,e=>{e.stopPropagation()})});let S=document.createElement(`div`);S.className=`liquid-search-bar-row`;let C=document.createElement(`div`);C.className=`liquid-search-input-wrap`;let w=document.createElement(`input`);w.type=`text`,w.className=`liquid-search-input`,w.placeholder=`単語・熟語番号を入力...`,w.autocomplete=`off`,w.autocapitalize=`off`,w.spellcheck=!1;let T=document.createElement(`button`);T.type=`button`,T.className=`liquid-search-submit-btn`,T.textContent=`検索`;let E=document.createElement(`ul`);E.className=`liquid-search-history-list`,C.appendChild(w),S.appendChild(C),S.appendChild(T),x.appendChild(S),x.appendChild(E),document.body.appendChild(x);let D=document.createElementNS(`http://www.w3.org/2000/svg`,`svg`);D.id=`liquidGlassSearchBeam`,D.setAttribute(`class`,`liquid-search-beam-layer`),D.setAttribute(`aria-hidden`,`true`),D.innerHTML=`
         <defs>
             <linearGradient id="liquid-beam-outer-grad" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="rgba(186, 230, 253, 0.80)" />
-                <stop offset="32%" stop-color="rgba(56, 189, 248, 0.52)" />
-                <stop offset="78%" stop-color="rgba(0, 180, 204, 0.34)" />
-                <stop offset="100%" stop-color="rgba(56, 189, 248, 0.24)" />
+                <stop offset="0%" stop-color="rgba(2, 132, 199, 0.88)" />
+                <stop offset="35%" stop-color="rgba(14, 165, 233, 0.68)" />
+                <stop offset="78%" stop-color="rgba(0, 164, 183, 0.48)" />
+                <stop offset="100%" stop-color="rgba(2, 132, 199, 0.34)" />
             </linearGradient>
             <linearGradient id="liquid-beam-core-grad" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stop-color="rgba(255, 255, 255, 0.94)" />
-                <stop offset="36%" stop-color="rgba(125, 211, 252, 0.56)" />
-                <stop offset="80%" stop-color="rgba(56, 189, 248, 0.30)" />
-                <stop offset="100%" stop-color="rgba(125, 211, 252, 0.20)" />
+                <stop offset="0%" stop-color="rgba(224, 242, 254, 0.90)" />
+                <stop offset="35%" stop-color="rgba(56, 189, 248, 0.62)" />
+                <stop offset="78%" stop-color="rgba(14, 165, 233, 0.36)" />
+                <stop offset="100%" stop-color="rgba(56, 189, 248, 0.22)" />
             </linearGradient>
             <radialGradient id="liquid-beam-source-grad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="rgba(255, 255, 255, 0.96)" />
-                <stop offset="45%" stop-color="rgba(125, 211, 252, 0.62)" />
-                <stop offset="100%" stop-color="rgba(56, 189, 248, 0)" />
+                <stop offset="0%" stop-color="rgba(255, 255, 255, 0.95)" />
+                <stop offset="42%" stop-color="rgba(56, 189, 248, 0.72)" />
+                <stop offset="100%" stop-color="rgba(2, 132, 199, 0)" />
             </radialGradient>
             <radialGradient id="liquid-beam-halo-grad" cx="50%" cy="50%" r="50%">
-                <stop offset="0%" stop-color="rgba(186, 230, 253, 0.46)" />
-                <stop offset="55%" stop-color="rgba(56, 189, 248, 0.24)" />
-                <stop offset="100%" stop-color="rgba(0, 180, 204, 0)" />
+                <stop offset="0%" stop-color="rgba(14, 165, 233, 0.50)" />
+                <stop offset="55%" stop-color="rgba(0, 180, 204, 0.28)" />
+                <stop offset="100%" stop-color="rgba(2, 132, 199, 0)" />
             </radialGradient>
             <filter id="liquid-beam-soft-blur" filterUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
                 <feGaussianBlur stdDeviation="9" />
