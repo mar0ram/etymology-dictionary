@@ -5281,22 +5281,23 @@ function openBookmarkModal(
                 cardViewport.appendChild(layer);
                 hintLayerEl = layer;
 
-                const HINT_DURATION = 1680;
+                const SWIPE_MOTION_DURATION = 2600;
+                const HINT_TOTAL_DURATION = 3400;
                 const cardEl = activeCardObj.element;
 
                 // 1枚目のカード本体もハンドのスワイプに合わせて左右に軽く揺らす
                 const cardNudgeAnim = cardEl.animate(
                     [
                         { transform: "translate3d(0, 0, 0) rotateZ(0deg)" },
-                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.14 },
-                        { transform: "translate3d(-34px, 0, 0) rotateZ(-1.4deg)", offset: 0.38 },
-                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.54 },
-                        { transform: "translate3d(26px, 0, 0) rotateZ(1.1deg)", offset: 0.76 },
-                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.90 },
+                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.12 },
+                        { transform: "translate3d(-34px, 0, 0) rotateZ(-1.4deg)", offset: 0.42 },
+                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.56 },
+                        { transform: "translate3d(26px, 0, 0) rotateZ(1.1deg)", offset: 0.82 },
+                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.94 },
                         { transform: "translate3d(0, 0, 0) rotateZ(0deg)" }
                     ],
                     {
-                        duration: HINT_DURATION,
+                        duration: SWIPE_MOTION_DURATION,
                         easing: "cubic-bezier(0.22, 1, 0.36, 1)"
                     }
                 );
@@ -5305,16 +5306,16 @@ function openBookmarkModal(
                 const handAnim = handBadge.animate(
                     [
                         { transform: "translate3d(66px, 8px, 0) scale(0.75) rotate(6deg)", opacity: 0 },
-                        { transform: "translate3d(66px, 8px, 0) scale(1) rotate(0deg)", opacity: 1, offset: 0.12 },
+                        { transform: "translate3d(66px, 8px, 0) scale(1) rotate(0deg)", opacity: 1, offset: 0.10 },
                         { transform: "translate3d(0px, -11px, 0) scale(0.95) rotate(-10deg)", opacity: 1, offset: 0.26 },
-                        { transform: "translate3d(-66px, 8px, 0) scale(0.92) rotate(-14deg)", opacity: 1, offset: 0.40 },
-                        { transform: "translate3d(-58px, 10px, 0) scale(0.96) rotate(-6deg)", opacity: 1, offset: 0.52 },
-                        { transform: "translate3d(0px, -7px, 0) scale(0.95) rotate(8deg)", opacity: 1, offset: 0.65 },
-                        { transform: "translate3d(58px, 10px, 0) scale(0.94) rotate(12deg)", opacity: 1, offset: 0.78 },
+                        { transform: "translate3d(-66px, 8px, 0) scale(0.92) rotate(-14deg)", opacity: 1, offset: 0.42 },
+                        { transform: "translate3d(-58px, 10px, 0) scale(0.96) rotate(-6deg)", opacity: 1, offset: 0.54 },
+                        { transform: "translate3d(0px, -7px, 0) scale(0.95) rotate(8deg)", opacity: 1, offset: 0.69 },
+                        { transform: "translate3d(58px, 10px, 0) scale(0.94) rotate(12deg)", opacity: 1, offset: 0.84 },
                         { transform: "translate3d(58px, 10px, 0) scale(0.84) rotate(8deg)", opacity: 0 }
                     ],
                     {
-                        duration: HINT_DURATION,
+                        duration: SWIPE_MOTION_DURATION,
                         easing: "cubic-bezier(0.22, 1, 0.36, 1)",
                         fill: "forwards"
                     }
@@ -5331,12 +5332,12 @@ function openBookmarkModal(
                         trailLeft.animate(
                             [
                                 { strokeDashoffset: 165, opacity: 0 },
-                                { strokeDashoffset: 165, opacity: 0.9, offset: 0.12 },
-                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.40 },
-                                { strokeDashoffset: 0, opacity: 0, offset: 0.56 },
+                                { strokeDashoffset: 165, opacity: 0.9, offset: 0.10 },
+                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.42 },
+                                { strokeDashoffset: 0, opacity: 0, offset: 0.58 },
                                 { strokeDashoffset: 0, opacity: 0 }
                             ],
-                            { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
+                            { duration: SWIPE_MOTION_DURATION, easing: "ease-out", fill: "forwards" }
                         )
                     );
                 }
@@ -5345,12 +5346,12 @@ function openBookmarkModal(
                         arrowLeft.animate(
                             [
                                 { opacity: 0 },
-                                { opacity: 0, offset: 0.32 },
-                                { opacity: 1, offset: 0.40 },
-                                { opacity: 0, offset: 0.56 },
+                                { opacity: 0, offset: 0.34 },
+                                { opacity: 1, offset: 0.42 },
+                                { opacity: 0, offset: 0.58 },
                                 { opacity: 0 }
                             ],
-                            { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
+                            { duration: SWIPE_MOTION_DURATION, easing: "ease-out", fill: "forwards" }
                         )
                     );
                 }
@@ -5359,12 +5360,12 @@ function openBookmarkModal(
                         trailRight.animate(
                             [
                                 { strokeDashoffset: 155, opacity: 0 },
-                                { strokeDashoffset: 155, opacity: 0, offset: 0.50 },
-                                { strokeDashoffset: 155, opacity: 0.9, offset: 0.52 },
-                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.78 },
+                                { strokeDashoffset: 155, opacity: 0, offset: 0.52 },
+                                { strokeDashoffset: 155, opacity: 0.9, offset: 0.54 },
+                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.84 },
                                 { strokeDashoffset: 0, opacity: 0 }
                             ],
-                            { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
+                            { duration: SWIPE_MOTION_DURATION, easing: "ease-out", fill: "forwards" }
                         )
                     );
                 }
@@ -5373,28 +5374,27 @@ function openBookmarkModal(
                         arrowRight.animate(
                             [
                                 { opacity: 0 },
-                                { opacity: 0, offset: 0.70 },
-                                { opacity: 1, offset: 0.78 },
+                                { opacity: 0, offset: 0.76 },
+                                { opacity: 1, offset: 0.84 },
                                 { opacity: 0 }
                             ],
-                            { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
+                            { duration: SWIPE_MOTION_DURATION, easing: "ease-out", fill: "forwards" }
                         )
                     );
                 }
 
-                hintAnims.push(
-                    hintPill.animate(
-                        [
-                            { transform: "translate3d(0, 6px, 0)", opacity: 0 },
-                            { transform: "translate3d(0, 0, 0)", opacity: 1, offset: 0.14 },
-                            { transform: "translate3d(0, 0, 0)", opacity: 1, offset: 0.84 },
-                            { transform: "translate3d(0, -4px, 0)", opacity: 0 }
-                        ],
-                        { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
-                    )
+                const pillAnim = hintPill.animate(
+                    [
+                        { transform: "translate3d(0, 6px, 0)", opacity: 0 },
+                        { transform: "translate3d(0, 0, 0)", opacity: 1, offset: 0.08 },
+                        { transform: "translate3d(0, 0, 0)", opacity: 1, offset: 0.84 },
+                        { transform: "translate3d(0, -4px, 0)", opacity: 0 }
+                    ],
+                    { duration: HINT_TOTAL_DURATION, easing: "ease-out", fill: "forwards" }
                 );
+                hintAnims.push(pillAnim);
 
-                handAnim.onfinish = () => {
+                pillAnim.onfinish = () => {
                     if (cancelSwipeHint === stopSwipeHint) {
                         cancelSwipeHint = null;
                     }
