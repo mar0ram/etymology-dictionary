@@ -1,6 +1,7 @@
 import { DictionaryData, DictionaryEntry, RecentSearchItem } from "./types.js";
 import { createFormatter } from "./formatter.js";
-import { onAudioPlaybackChange } from "./audio.js";
+import { onAudioPlaybackChange, playWordAudio, stopSharedAudio } from "./audio.js";
+import { renderQrCodeToCanvas } from "./qrcode.js";
 
 export interface BookmarkItem {
     searchValue: string;
@@ -13,15 +14,33 @@ interface FlashcardData {
     searchValue: string;
     word: string;
     numStr: string;
+    partOfSpeech: string;
     meanings: string[];
     mlHtml: string;
 }
 
 const BOOKMARK_STORAGE_KEY = "word_bookmarks_v1";
 const SWIPE_HINT_SHOWN_STORAGE_KEY = "flashcard_swipe_hint_shown_v1";
+const AUTO_AUDIO_STORAGE_KEY = "flashcard_auto_audio_v1";
 let swipeHintShownInMemory = false;
 let isStorageNoticeDismissed = false;
 let bookmarks: BookmarkItem[] = [];
+
+function loadAutoAudioSetting(): boolean {
+    try {
+        return localStorage.getItem(AUTO_AUDIO_STORAGE_KEY) === "1";
+    } catch {
+        return false;
+    }
+}
+
+function saveAutoAudioSetting(enabled: boolean): void {
+    try {
+        localStorage.setItem(AUTO_AUDIO_STORAGE_KEY, enabled ? "1" : "0");
+    } catch {
+        // ストレージ利用不可時は無視
+    }
+}
 
 // Safari / iOS・iPadOSブラウザなど、7日間未利用でlocalStorageが自動消去される環境かを判定
 // （ホーム画面に追加したスタンドアロン／PWA起動時は対象外のため除外）
@@ -198,6 +217,169 @@ function showBookmarkToast(message: string): void {
             toast.remove();
         }, 240);
     }, 2600);
+}
+
+function openBookmarkQrDialog(): void {
+    const existing = document.getElementById("bookmark-qr-overlay");
+    if (existing) existing.remove();
+
+    const shareUrl = buildBookmarkShareUrl();
+
+    const overlay = document.createElement("div");
+    overlay.id = "bookmark-qr-overlay";
+    Object.assign(overlay.style, {
+        position: "fixed",
+        inset: "0",
+        backgroundColor: "rgba(2, 6, 23, 0.78)",
+        backdropFilter: "blur(4px)",
+        zIndex: "10003",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        padding: "16px",
+        boxSizing: "border-box"
+    });
+    overlay.style.setProperty("-webkit-backdrop-filter", "blur(4px)");
+
+    const box = document.createElement("div");
+    Object.assign(box.style, {
+        width: "100%",
+        maxWidth: "350px",
+        backgroundColor: "#0f172a",
+        border: "1px solid #334155",
+        borderRadius: "14px",
+        boxShadow: "0 20px 44px rgba(0, 0, 0, 0.72)",
+        padding: "clamp(16px, 4.5vw, 22px)",
+        boxSizing: "border-box",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        gap: "12px",
+        textAlign: "center",
+        color: "#f8fafc"
+    });
+
+    const titleRow = document.createElement("div");
+    Object.assign(titleRow.style, {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "8px",
+        fontSize: "clamp(15px, 4.2vw, 17px)",
+        fontWeight: "700",
+        color: "#38bdf8"
+    });
+
+    const qrIcon = document.createElement("i");
+    qrIcon.className = "fa-solid fa-qrcode";
+    const titleText = document.createElement("span");
+    titleText.textContent = "引き継ぎQRコード";
+    titleRow.appendChild(qrIcon);
+    titleRow.appendChild(titleText);
+
+    const qrFrame = document.createElement("div");
+    Object.assign(qrFrame.style, {
+        padding: "12px",
+        borderRadius: "12px",
+        backgroundColor: "#ffffff",
+        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.35)",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center"
+    });
+
+    const canvas = document.createElement("canvas");
+    const qrResult = renderQrCodeToCanvas(canvas, shareUrl, { sizePx: 216 });
+
+    const descText = document.createElement("div");
+    Object.assign(descText.style, {
+        fontSize: "clamp(11.5px, 3.2vw, 12.5px)",
+        lineHeight: "1.6",
+        color: "#cbd5e1"
+    });
+
+    box.appendChild(titleRow);
+
+    if (qrResult) {
+        qrFrame.appendChild(canvas);
+        box.appendChild(qrFrame);
+        descText.innerHTML = `登録中の <span style="color: #38bdf8; font-weight: 700;">${bookmarks.length}</span> 件をまとめたQRコードです。<br>スマホやタブレットのカメラで読み取ると単語帳を復元できます。`;
+    } else {
+        descText.innerHTML = `登録件数が多いためQRコードの容量上限を超えました。<br>下のボタンから<span style="color: #38bdf8; font-weight: 700;">引き継ぎURL</span>をコピーしてご利用ください。`;
+    }
+    box.appendChild(descText);
+
+    const btnRow = document.createElement("div");
+    Object.assign(btnRow.style, {
+        display: "flex",
+        gap: "10px",
+        width: "100%",
+        marginTop: "2px"
+    });
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.textContent = "URLをコピー";
+    Object.assign(copyBtn.style, {
+        flex: "1 1 0",
+        padding: "9px 12px",
+        fontSize: "clamp(12px, 3.4vw, 13px)",
+        fontWeight: "700",
+        backgroundColor: "rgba(0, 180, 204, 0.22)",
+        color: "#7dd3fc",
+        border: "1px solid rgba(56, 189, 248, 0.55)",
+        borderRadius: "8px",
+        cursor: "pointer"
+    });
+    copyBtn.addEventListener("click", async (ev: MouseEvent) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const ok = await copyTextToClipboard(shareUrl);
+        if (!ok) {
+            window.prompt("下の引き継ぎURLをコピーして保存してください。", shareUrl);
+            return;
+        }
+        copyBtn.textContent = "コピー済";
+        showBookmarkToast("引き継ぎURLをコピーしました");
+        setTimeout(() => {
+            if (copyBtn.isConnected) copyBtn.textContent = "URLをコピー";
+        }, 1800);
+    });
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.textContent = "閉じる";
+    Object.assign(closeBtn.style, {
+        flex: "1 1 0",
+        padding: "9px 12px",
+        fontSize: "clamp(12px, 3.4vw, 13px)",
+        fontWeight: "600",
+        backgroundColor: "#1e293b",
+        color: "#cbd5e1",
+        border: "1px solid #475569",
+        borderRadius: "8px",
+        cursor: "pointer"
+    });
+
+    const closeQr = (): void => {
+        overlay.remove();
+    };
+
+    closeBtn.addEventListener("click", (ev: MouseEvent) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeQr();
+    });
+    overlay.addEventListener("click", (ev: MouseEvent) => {
+        ev.stopPropagation();
+        if (ev.target === overlay) closeQr();
+    });
+
+    btnRow.appendChild(copyBtn);
+    btnRow.appendChild(closeBtn);
+    box.appendChild(btnRow);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
 }
 
 function resolveBookmarkItemFromValue(
@@ -544,6 +726,18 @@ let cleanupStarFirework: (() => void) | null = null;
 let cleanupSearchSpark: (() => void) | null = null;
 let cleanupTestWarp: (() => void) | null = null;
 let unsubscribeAudioPlayback: (() => void) | null = null;
+let isDockVisible = false;
+let isDockScrollDimmed = false;
+let removeDockScrollListener: (() => void) | null = null;
+
+function syncDockVisibilityOpacity(): void {
+    if (!dockEl) return;
+    if (!isDockVisible) {
+        dockEl.style.opacity = "0";
+        return;
+    }
+    dockEl.style.opacity = isDockScrollDimmed ? "0.42" : "1";
+}
 
 function updateDockStarState(): void {
     if (isStarFireworkAnimating) return;
@@ -607,10 +801,12 @@ export function setBottomDockContext(
     }
 
     if (!item || !item.word) {
+        isDockVisible = false;
+        isDockScrollDimmed = false;
         if (closeLiquidSearchImmediate) {
             closeLiquidSearchImmediate();
         }
-        dockEl.style.opacity = "0";
+        syncDockVisibilityOpacity();
         dockEl.style.pointerEvents = "none";
         dockEl.style.transform = "translate3d(0, 20px, 0) scale(0.9)";
         return;
@@ -622,8 +818,10 @@ export function setBottomDockContext(
     if (expandLiquidDockImmediate) {
         expandLiquidDockImmediate();
     }
+    isDockVisible = true;
+    isDockScrollDimmed = false;
     updateDockStarState();
-    dockEl.style.opacity = "1";
+    syncDockVisibilityOpacity();
     dockEl.style.pointerEvents = "auto";
     dockEl.style.transform = "translate3d(0, 0, 0) scale(1)";
 }
@@ -736,6 +934,7 @@ function buildFlashcardData(
 
     const word = String(entry?.word || fallbackWord).trim();
     const numStr = entry?.num !== undefined && entry?.num !== "" ? String(entry.num) : "";
+    const partOfSpeech = entry?.partOfSpeech ? String(entry.partOfSpeech).trim() : "";
 
     const meanings: string[] = [];
     const mlHtmlParts: string[] = [];
@@ -864,6 +1063,7 @@ function buildFlashcardData(
         searchValue: cleanVal,
         word,
         numStr,
+        partOfSpeech,
         meanings,
         mlHtml: mlHtmlParts.join("<br><br>")
     };
@@ -3888,6 +4088,63 @@ export function initBookmarkSystem(
 
     document.body.appendChild(dockEl);
 
+    // 下方向へ大きくスクロールしたときだけドックを少し透過させ、上スクロールや操作時に元の視認性へ戻す
+    if (removeDockScrollListener) {
+        removeDockScrollListener();
+        removeDockScrollListener = null;
+    }
+    let lastScrollY = window.scrollY || window.pageYOffset || 0;
+    let downScrollAccum = 0;
+    let upScrollAccum = 0;
+
+    const restoreDockFullOpacity = (): void => {
+        downScrollAccum = 0;
+        if (isDockScrollDimmed) {
+            isDockScrollDimmed = false;
+            syncDockVisibilityOpacity();
+        }
+    };
+
+    const handleWindowScrollForDock = (): void => {
+        if (!isDockVisible || !dockEl) return;
+        if (isLiquidSearchOpen || isDockDragging || document.getElementById("bookmark-review-modal")) {
+            restoreDockFullOpacity();
+            return;
+        }
+        const currentY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+        const delta = currentY - lastScrollY;
+        lastScrollY = currentY;
+
+        if (currentY <= 40) {
+            restoreDockFullOpacity();
+            return;
+        }
+
+        if (delta > 0) {
+            downScrollAccum += delta;
+            upScrollAccum = 0;
+            if (!isDockScrollDimmed && downScrollAccum >= 110 && currentY > 80) {
+                isDockScrollDimmed = true;
+                syncDockVisibilityOpacity();
+            }
+        } else if (delta < 0) {
+            upScrollAccum += -delta;
+            downScrollAccum = 0;
+            if (isDockScrollDimmed && upScrollAccum >= 32) {
+                isDockScrollDimmed = false;
+                syncDockVisibilityOpacity();
+            }
+        }
+    };
+
+    window.addEventListener("scroll", handleWindowScrollForDock, { passive: true });
+    dockEl.addEventListener("pointerenter", restoreDockFullOpacity);
+    dockEl.addEventListener("pointerdown", restoreDockFullOpacity);
+    dockEl.addEventListener("touchstart", restoreDockFullOpacity, { passive: true });
+    removeDockScrollListener = () => {
+        window.removeEventListener("scroll", handleWindowScrollForDock);
+    };
+
     // 引き継ぎURL（#bm=...）でアクセスされた場合に復元ダイアログを表示
     checkBookmarkUrlImport(getData);
     window.addEventListener("hashchange", () => {
@@ -3953,12 +4210,23 @@ function openBookmarkModal(
             #bookmark-review-modal.is-cascade-entering::before {
                 animation: bookmarkModalBackdropFadeIn 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards;
             }
+            #bookmark-review-modal.is-closing::before {
+                animation: bookmarkModalBackdropFadeOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+            }
             @keyframes bookmarkModalBackdropFadeIn {
                 0% {
                     opacity: 0;
                 }
                 100% {
                     opacity: 1;
+                }
+            }
+            @keyframes bookmarkModalBackdropFadeOut {
+                0% {
+                    opacity: 1;
+                }
+                100% {
+                    opacity: 0;
                 }
             }
             .bookmark-warp-card-face {
@@ -4237,29 +4505,30 @@ function openBookmarkModal(
     overlay.appendChild(panelWrap);
     document.body.appendChild(overlay);
 
-    // フラッシュカード用の状態
+    // 単語帳一覧・フラッシュカード用の状態
     let activeTab: "list" | "card" = initialTab;
+    let listSortOrder: "newest" | "oldest" | "alpha" = "newest";
+    let listFilterType: "all" | "word" | "idiom" = "all";
     let cardSource: "bookmarks" | "recent" = bookmarks.length > 0 ? "bookmarks" : "recent";
     let cardDirection: "en-to-ja" | "ja-to-en" = "en-to-ja";
+    let autoAudioEnabled = loadAutoAudioSetting();
     let deck: FlashcardData[] = [];
     let currentCardIndex = 0;
     let isCardFlipped = false;
+    let cardResults = new Map<string, "known" | "again">();
+    let isShowingResult = false;
+    let isRetryRound = false;
     let hasShownSwipeHint = hasShownSwipeHintEver();
     let swipeHintInitialDelay = originEl ? 920 : 420;
     let toggleCardFlip: (() => void) | null = null;
     let navigateCard: ((dir: "prev" | "next") => void) | null = null;
     let cancelModalWarp: (() => void) | null = null;
     let cancelSwipeHint: ((markAsShown?: boolean) => void) | null = null;
+    let cancelPendingAutoAudio: (() => void) | null = null;
+    let cancelResultParticles: (() => void) | null = null;
+    let isClosingModal = false;
 
-    const closeModal = (): void => {
-        if (cancelSwipeHint) {
-            cancelSwipeHint(false);
-            cancelSwipeHint = null;
-        }
-        if (cancelModalWarp) {
-            cancelModalWarp();
-            cancelModalWarp = null;
-        }
+    const finalizeCloseModal = (): void => {
         window.removeEventListener("keydown", handleModalKeydown);
         window.removeEventListener("resize", syncOverlayToViewport);
         if (window.visualViewport) {
@@ -4281,15 +4550,88 @@ function openBookmarkModal(
         }
         overlay.remove();
     };
-    overlay.__closeModal = closeModal;
 
-    closeBtn.addEventListener("click", closeModal);
+    const closeModal = (immediate = false): void => {
+        if (isClosingModal) {
+            if (immediate) finalizeCloseModal();
+            return;
+        }
+        isClosingModal = true;
+        stopSharedAudio();
+
+        if (cancelPendingAutoAudio) {
+            cancelPendingAutoAudio();
+            cancelPendingAutoAudio = null;
+        }
+        if (cancelResultParticles) {
+            cancelResultParticles();
+            cancelResultParticles = null;
+        }
+        if (cancelSwipeHint) {
+            cancelSwipeHint(false);
+            cancelSwipeHint = null;
+        }
+        if (cancelModalWarp) {
+            cancelModalWarp();
+            cancelModalWarp = null;
+        }
+
+        window.removeEventListener("keydown", handleModalKeydown);
+        overlay.style.pointerEvents = "none";
+
+        if (immediate || typeof panelWrap.animate !== "function") {
+            finalizeCloseModal();
+            return;
+        }
+
+        overlay.classList.add("is-closing");
+        const closeAnim = panelWrap.animate(
+            [
+                {
+                    transform: "translate3d(0, 0, 0) scale(1)",
+                    opacity: 1,
+                    filter: "blur(0px)"
+                },
+                {
+                    transform: "translate3d(0, 18px, 0) scale(0.94)",
+                    opacity: 0,
+                    filter: "blur(2px)"
+                }
+            ],
+            {
+                duration: 220,
+                easing: "cubic-bezier(0.4, 0, 1, 1)",
+                fill: "forwards"
+            }
+        );
+
+        let finalized = false;
+        const done = (): void => {
+            if (finalized) return;
+            finalized = true;
+            closeAnim.cancel();
+            finalizeCloseModal();
+        };
+        closeAnim.onfinish = done;
+        setTimeout(done, 260);
+    };
+    overlay.__closeModal = () => closeModal(true);
+
+    closeBtn.addEventListener("click", () => closeModal(false));
     overlay.addEventListener("click", (e: MouseEvent) => {
-        if (e.target === overlay) closeModal();
+        if (e.target === overlay) closeModal(false);
     });
 
     // 一覧タブの描画
     const renderListView = (): void => {
+        if (cancelPendingAutoAudio) {
+            cancelPendingAutoAudio();
+            cancelPendingAutoAudio = null;
+        }
+        if (cancelResultParticles) {
+            cancelResultParticles();
+            cancelResultParticles = null;
+        }
         styleTab(listTabBtn, true);
         styleTab(cardTabBtn, false);
         bodyArea.innerHTML = "";
@@ -4301,9 +4643,13 @@ function openBookmarkModal(
                 padding: "clamp(28px, 7vw, 40px) clamp(12px, 3.5vw, 16px)",
                 color: "#94a3b8"
             });
+            const restoreGuideHtml = isAutoClearingStorageBrowser()
+                ? `<div style="margin-top: 14px; padding: 9px 12px; border-radius: 8px; background: rgba(56, 189, 248, 0.10); border: 1px solid rgba(56, 189, 248, 0.28); font-size: clamp(11.5px, 3vw, 12.5px); line-height: 1.55; color: #bae6fd;">保存した<span style="font-weight: 700; color: #e0f2fe;">引き継ぎURL</span>を開くと単語帳を復元できます。</div>`
+                : "";
             emptyMsg.innerHTML = `
                 <div style="font-size: clamp(14px, 3.8vw, 16px); margin-bottom: 8px; color: #cbd5e1;">まだ単語が保存されていません</div>
                 <div style="font-size: clamp(12px, 3.2vw, 13px); line-height: 1.5;">各単語の見出し右上にある「☆ 単語帳」ボタンを押すと、ここに保存されます。</div>
+                ${restoreGuideHtml}
             `;
             bodyArea.appendChild(emptyMsg);
             return;
@@ -4314,6 +4660,8 @@ function openBookmarkModal(
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
+            flexWrap: "wrap",
+            rowGap: "6px",
             gap: "8px",
             marginBottom: "clamp(10px, 2.6vw, 12px)",
             padding: "0 2px"
@@ -4625,7 +4973,55 @@ function openBookmarkModal(
             headerActions.appendChild(noticeHelpBtn);
         }
 
+        const qrBtn = document.createElement("button");
+        qrBtn.type = "button";
+        qrBtn.title = "現在の単語帳を別端末へ移行できるQRコードを表示";
+        Object.assign(qrBtn.style, {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "4px",
+            padding: "clamp(4px, 1.2vw, 6px) clamp(8px, 2.2vw, 10px)",
+            fontSize: "clamp(11px, 3vw, 12px)",
+            fontWeight: "600",
+            lineHeight: "1.2",
+            whiteSpace: "nowrap",
+            backgroundColor: "rgba(0, 180, 204, 0.16)",
+            color: "#38bdf8",
+            border: "1px solid rgba(56, 189, 248, 0.42)",
+            borderRadius: "6px",
+            cursor: "pointer",
+            flexShrink: "0",
+            transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+        });
+
+        const qrIcon = document.createElement("i");
+        qrIcon.className = "fa-solid fa-qrcode";
+        qrIcon.style.fontSize = "clamp(10px, 2.8vw, 11.5px)";
+
+        const qrText = document.createElement("span");
+        qrText.textContent = "QR";
+
+        qrBtn.appendChild(qrIcon);
+        qrBtn.appendChild(qrText);
+
+        qrBtn.addEventListener("mouseenter", () => {
+            qrBtn.style.backgroundColor = "rgba(0, 180, 204, 0.28)";
+            qrBtn.style.borderColor = "rgba(56, 189, 248, 0.75)";
+            qrBtn.style.color = "#bae6fd";
+        });
+        qrBtn.addEventListener("mouseleave", () => {
+            qrBtn.style.backgroundColor = "rgba(0, 180, 204, 0.16)";
+            qrBtn.style.borderColor = "rgba(56, 189, 248, 0.42)";
+            qrBtn.style.color = "#38bdf8";
+        });
+        qrBtn.addEventListener("click", (e: MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openBookmarkQrDialog();
+        });
+
         headerActions.appendChild(copyUrlBtn);
+        headerActions.appendChild(qrBtn);
         headerActions.appendChild(clearAllBtn);
 
         listHeader.appendChild(countLabel);
@@ -4763,6 +5159,136 @@ function openBookmarkModal(
         }
 
         const data = getData();
+        const wordSet = new Set(
+            (data.words || [])
+                .map(w => (w.word ? String(w.word).trim().toLowerCase() : ""))
+                .filter(Boolean)
+        );
+        const idiomNumSet = new Set(
+            (data.idioms || [])
+                .map(i => (i.num !== undefined && i.num !== "" ? String(i.num).trim() : ""))
+                .filter(Boolean)
+        );
+        const idiomWordSet = new Set(
+            (data.idioms || [])
+                .map(i => (i.word ? String(i.word).trim().toLowerCase() : ""))
+                .filter(Boolean)
+        );
+
+        const classifyBookmarkItem = (item: BookmarkItem): "word" | "idiom" => {
+            const val = item.searchValue.trim();
+            if (/^[0-9]+$/.test(val) && idiomNumSet.has(val)) return "idiom";
+            const lowerWord = item.word.trim().toLowerCase();
+            if (wordSet.has(lowerWord)) return "word";
+            if (idiomWordSet.has(lowerWord)) return "idiom";
+            return item.word.trim().includes(" ") ? "idiom" : "word";
+        };
+
+        // 絞り込み（すべて / 単語 / 熟語）＆並び替え（新しい順 / 古い順 / A→Z）バー
+        const filterSortBar = document.createElement("div");
+        Object.assign(filterSortBar.style, {
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "6px",
+            marginBottom: "clamp(8px, 2.2vw, 10px)"
+        });
+
+        const createPillGroup = <T extends string>(
+            items: { value: T; label: string }[],
+            current: T,
+            onSelect: (val: T) => void
+        ): HTMLElement => {
+            const group = document.createElement("div");
+            Object.assign(group.style, {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "3px",
+                padding: "2px",
+                borderRadius: "8px",
+                backgroundColor: "#1e293b",
+                border: "1px solid #334155"
+            });
+
+            items.forEach(opt => {
+                const active = opt.value === current;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.textContent = opt.label;
+                Object.assign(btn.style, {
+                    padding: "4px clamp(7px, 2vw, 10px)",
+                    fontSize: "clamp(10.5px, 2.8vw, 11.5px)",
+                    fontWeight: active ? "700" : "600",
+                    lineHeight: "1.2",
+                    whiteSpace: "nowrap",
+                    borderRadius: "6px",
+                    border: "none",
+                    backgroundColor: active ? "rgba(0, 180, 204, 0.24)" : "transparent",
+                    color: active ? "#38bdf8" : "#94a3b8",
+                    cursor: "pointer",
+                    transition: "background-color 0.15s ease, color 0.15s ease"
+                });
+                btn.addEventListener("click", (ev: MouseEvent) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    if (opt.value !== current) {
+                        onSelect(opt.value);
+                    }
+                });
+                group.appendChild(btn);
+            });
+
+            return group;
+        };
+
+        const filterGroup = createPillGroup<"all" | "word" | "idiom">(
+            [
+                { value: "all", label: "すべて" },
+                { value: "word", label: "単語" },
+                { value: "idiom", label: "熟語" }
+            ],
+            listFilterType,
+            val => {
+                listFilterType = val;
+                renderListView();
+            }
+        );
+
+        const sortGroup = createPillGroup<"newest" | "oldest" | "alpha">(
+            [
+                { value: "newest", label: "新しい順" },
+                { value: "oldest", label: "古い順" },
+                { value: "alpha", label: "A→Z" }
+            ],
+            listSortOrder,
+            val => {
+                listSortOrder = val;
+                renderListView();
+            }
+        );
+
+        filterSortBar.appendChild(filterGroup);
+        filterSortBar.appendChild(sortGroup);
+        bodyArea.appendChild(filterSortBar);
+
+        const displayedBookmarks = bookmarks
+            .filter(item => listFilterType === "all" || classifyBookmarkItem(item) === listFilterType)
+            .slice()
+            .sort((a, b) => {
+                if (listSortOrder === "oldest") {
+                    return (a.savedAt || 0) - (b.savedAt || 0);
+                }
+                if (listSortOrder === "alpha") {
+                    return a.word.localeCompare(b.word, "en", { sensitivity: "base" });
+                }
+                return (b.savedAt || 0) - (a.savedAt || 0);
+            });
+
+        if (listFilterType !== "all") {
+            countLabel.innerHTML = `表示: <span style="color: #38bdf8; font-weight: 700;">${displayedBookmarks.length}</span> / ${bookmarks.length} 件`;
+        }
+
         const listEl = document.createElement("div");
         Object.assign(listEl.style, {
             display: "flex",
@@ -4770,7 +5296,27 @@ function openBookmarkModal(
             gap: "clamp(6px, 1.8vw, 8px)"
         });
 
-        bookmarks.forEach(item => {
+        if (displayedBookmarks.length === 0) {
+            const noMatch = document.createElement("div");
+            Object.assign(noMatch.style, {
+                textAlign: "center",
+                padding: "28px 12px",
+                fontSize: "clamp(12px, 3.2vw, 13px)",
+                color: "#94a3b8",
+                backgroundColor: "rgba(30, 41, 59, 0.55)",
+                border: "1px dashed #334155",
+                borderRadius: "10px"
+            });
+            noMatch.textContent =
+                listFilterType === "idiom"
+                    ? "保存された熟語がありません。"
+                    : "保存された単語がありません。";
+            listEl.appendChild(noMatch);
+            bodyArea.appendChild(listEl);
+            return;
+        }
+
+        displayedBookmarks.forEach(item => {
             const cardInfo = buildFlashcardData(item.searchValue, item.word, data);
             const row = document.createElement("div");
             Object.assign(row.style, {
@@ -4879,30 +5425,46 @@ function openBookmarkModal(
     };
 
     // デッキ構築
-    const rebuildDeck = (): void => {
+    const rebuildDeck = (customDeck?: FlashcardData[], retryMode = false): void => {
         const data = getData();
         const recent = getRecentSearches();
-        deck = [];
 
-        if (cardSource === "bookmarks") {
-            bookmarks.forEach(b => {
-                const c = buildFlashcardData(b.searchValue, b.word, data);
-                if (c) deck.push(c);
-            });
+        if (customDeck) {
+            deck = [...customDeck];
         } else {
-            recent.forEach(r => {
-                const cleanLabel = r.label.replace(/^\d+\.\s*/, "");
-                const c = buildFlashcardData(r.searchValue, cleanLabel, data);
-                if (c) deck.push(c);
-            });
+            deck = [];
+            if (cardSource === "bookmarks") {
+                bookmarks.forEach(b => {
+                    const c = buildFlashcardData(b.searchValue, b.word, data);
+                    if (c) deck.push(c);
+                });
+            } else {
+                recent.forEach(r => {
+                    const cleanLabel = r.label.replace(/^\d+\.\s*/, "");
+                    const c = buildFlashcardData(r.searchValue, cleanLabel, data);
+                    if (c) deck.push(c);
+                });
+            }
         }
 
         currentCardIndex = 0;
         isCardFlipped = false;
+        cardResults.clear();
+        isShowingResult = false;
+        isRetryRound = retryMode;
     };
 
     // フラッシュカード演習タブの描画
     const renderCardView = (): void => {
+        stopSharedAudio();
+        if (cancelPendingAutoAudio) {
+            cancelPendingAutoAudio();
+            cancelPendingAutoAudio = null;
+        }
+        if (cancelResultParticles) {
+            cancelResultParticles();
+            cancelResultParticles = null;
+        }
         if (cancelSwipeHint) {
             cancelSwipeHint(false);
             cancelSwipeHint = null;
@@ -5222,6 +5784,9 @@ function openBookmarkModal(
             }
             currentCardIndex = 0;
             isCardFlipped = false;
+            cardResults.clear();
+            const wasShowingResult = isShowingResult;
+            isShowingResult = false;
 
             // シャッフルアイコンの360度回転フィードバック
             shuffleIcon.style.transition = "transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)";
@@ -5231,7 +5796,7 @@ function openBookmarkModal(
                 shuffleIcon.style.transform = "rotate(0deg)";
             }, 430);
 
-            if (triggerShuffleAnimation) {
+            if (!wasShowingResult && triggerShuffleAnimation) {
                 triggerShuffleAnimation();
             } else {
                 renderCardView();
@@ -5453,15 +6018,542 @@ function openBookmarkModal(
                     height: 7px;
                     background-color: rgba(56, 189, 248, 0.55);
                 }
+                /* プログレスバー＆ステータス行・自動発音トグル */
+                .flashcard-status-row {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 8px;
+                    margin-bottom: 6px;
+                }
+                .flashcard-status-summary {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 8px;
+                    flex-wrap: wrap;
+                    font-size: clamp(11px, 2.9vw, 12px);
+                    font-weight: 600;
+                    color: #94a3b8;
+                    min-width: 0;
+                }
+                .flashcard-retry-badge {
+                    padding: 2px 7px;
+                    border-radius: 999px;
+                    background-color: rgba(245, 158, 11, 0.18);
+                    border: 1px solid rgba(251, 191, 36, 0.45);
+                    color: #fde68a;
+                    font-size: 10.5px;
+                    font-weight: 700;
+                    white-space: nowrap;
+                }
+                .flashcard-auto-audio-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 5px;
+                    padding: 3px 9px;
+                    border-radius: 999px;
+                    border: 1px solid #475569;
+                    background-color: #1e293b;
+                    color: #94a3b8;
+                    font-size: clamp(10.5px, 2.8vw, 11.5px);
+                    font-weight: 700;
+                    white-space: nowrap;
+                    cursor: pointer;
+                    flex-shrink: 0;
+                    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+                }
+                .flashcard-auto-audio-btn.is-on {
+                    background-color: rgba(0, 180, 204, 0.20);
+                    border-color: rgba(56, 189, 248, 0.65);
+                    color: #7dd3fc;
+                }
+                .flashcard-progress-track {
+                    width: 100%;
+                    height: 4px;
+                    border-radius: 999px;
+                    background-color: rgba(51, 65, 85, 0.85);
+                    overflow: hidden;
+                    margin-bottom: 10px;
+                }
+                .flashcard-progress-fill {
+                    height: 100%;
+                    width: 0%;
+                    border-radius: 999px;
+                    background: linear-gradient(90deg, #00b4cc 0%, #38bdf8 65%, #7dd3fc 100%);
+                    box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+                    transition: width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+                }
+                /* カード内発音ボタン */
+                .flashcard-audio-btn {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 6px;
+                    border-radius: 999px;
+                    border: 1px solid rgba(56, 189, 248, 0.45);
+                    background-color: rgba(15, 23, 42, 0.68);
+                    color: #7dd3fc;
+                    cursor: pointer;
+                    flex-shrink: 0;
+                    transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+                }
+                .flashcard-audio-btn:hover {
+                    background-color: rgba(0, 180, 204, 0.24);
+                    border-color: #38bdf8;
+                    color: #e0f2fe;
+                }
+                .flashcard-audio-btn:active {
+                    transform: scale(0.92);
+                }
+                .flashcard-audio-btn.is-playing {
+                    background-color: rgba(0, 180, 204, 0.34);
+                    border-color: #7dd3fc;
+                    color: #ffffff;
+                    box-shadow: 0 0 12px rgba(56, 189, 248, 0.6);
+                    animation: flashcardAudioPulse 0.9s ease-in-out infinite;
+                }
+                @keyframes flashcardAudioPulse {
+                    0%, 100% { box-shadow: 0 0 8px rgba(56, 189, 248, 0.45); }
+                    50% { box-shadow: 0 0 16px rgba(125, 211, 252, 0.85); }
+                }
+                /* カード上の判定済みタグ */
+                .flashcard-card-status-tag {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 3px;
+                    padding: 1px 7px;
+                    border-radius: 999px;
+                    font-size: 10.5px;
+                    font-weight: 700;
+                    line-height: 1.4;
+                }
+                .flashcard-card-status-tag.is-known {
+                    background-color: rgba(16, 185, 129, 0.20);
+                    border: 1px solid rgba(52, 211, 153, 0.50);
+                    color: #6ee7b7;
+                }
+                .flashcard-card-status-tag.is-again {
+                    background-color: rgba(245, 158, 11, 0.20);
+                    border: 1px solid rgba(251, 191, 36, 0.50);
+                    color: #fde68a;
+                }
+                /* 仕分けボタン（△ もう一回 / ○ 覚えた） */
+                .flashcard-judge-bar {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    margin-top: 10px;
+                }
+                .flashcard-judge-btn {
+                    flex: 1 1 0;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 7px;
+                    padding: 9px 12px;
+                    border-radius: 10px;
+                    font-size: clamp(12.5px, 3.4vw, 14px);
+                    font-weight: 700;
+                    cursor: pointer;
+                    white-space: nowrap;
+                    transition: transform 0.14s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+                }
+                .flashcard-judge-btn:active {
+                    transform: scale(0.96);
+                }
+                .flashcard-judge-btn.is-again {
+                    background-color: rgba(245, 158, 11, 0.14);
+                    border: 1px solid rgba(251, 191, 36, 0.42);
+                    color: #fde68a;
+                }
+                .flashcard-judge-btn.is-again:hover,
+                .flashcard-judge-btn.is-again.is-selected {
+                    background-color: rgba(245, 158, 11, 0.28);
+                    border-color: #fbbf24;
+                    color: #fef3c7;
+                    box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+                }
+                .flashcard-judge-btn.is-known {
+                    background-color: rgba(16, 185, 129, 0.16);
+                    border: 1px solid rgba(52, 211, 153, 0.45);
+                    color: #6ee7b7;
+                }
+                .flashcard-judge-btn.is-known:hover,
+                .flashcard-judge-btn.is-known.is-selected {
+                    background-color: rgba(16, 185, 129, 0.30);
+                    border-color: #34d399;
+                    color: #d1fae5;
+                    box-shadow: 0 0 12px rgba(16, 185, 129, 0.28);
+                }
+                /* 1周完了リザルト画面 */
+                .flashcard-result-card {
+                    position: relative;
+                    overflow: hidden;
+                    background:
+                        radial-gradient(120% 80% at 50% 0%, rgba(56, 189, 248, 0.16) 0%, rgba(15, 23, 42, 0.96) 65%),
+                        #1e293b;
+                    border: 1px solid rgba(56, 189, 248, 0.42);
+                    border-radius: 14px;
+                    padding: clamp(18px, 4.8vw, 26px) clamp(14px, 4vw, 22px);
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 14px;
+                    text-align: center;
+                    box-sizing: border-box;
+                }
+                .flashcard-result-ring-wrap {
+                    position: relative;
+                    width: 112px;
+                    height: 112px;
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                .flashcard-result-stats {
+                    display: grid;
+                    grid-template-columns: repeat(3, minmax(0, 1fr));
+                    gap: 8px;
+                    width: 100%;
+                    max-width: 360px;
+                }
+                .flashcard-result-stat-item {
+                    padding: 8px 6px;
+                    border-radius: 10px;
+                    background-color: rgba(15, 23, 42, 0.72);
+                    border: 1px solid #334155;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                }
+                .flashcard-result-spark {
+                    position: absolute;
+                    border-radius: 9999px;
+                    pointer-events: none;
+                    will-change: transform, opacity;
+                }
             `;
             document.head.appendChild(styleEl);
         }
+
+        // 1周完了時のリザルト画面
+        if (isShowingResult) {
+            toggleCardFlip = null;
+            navigateCard = null;
+
+            const totalCount = deck.length;
+            const knownCount = deck.filter(
+                c => cardResults.get(c.searchValue.toLowerCase()) === "known"
+            ).length;
+            const againCards = deck.filter(
+                c => cardResults.get(c.searchValue.toLowerCase()) === "again"
+            );
+            const againCount = againCards.length;
+            const accuracy = totalCount > 0 ? Math.round((knownCount / totalCount) * 100) : 0;
+
+            const resultCard = document.createElement("div");
+            resultCard.className = "flashcard-result-card";
+
+            const heading = document.createElement("div");
+            Object.assign(heading.style, {
+                fontSize: "clamp(17px, 4.5vw, 20px)",
+                fontWeight: "800",
+                color: accuracy === 100 ? "#fde68a" : "#e0f2fe",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px"
+            });
+            heading.innerHTML =
+                accuracy === 100
+                    ? `<i class="fa-solid fa-crown" style="color: #fbbf24;"></i><span>パーフェクト！全問習得</span>`
+                    : `<i class="fa-solid fa-flag-checkered" style="color: #38bdf8;"></i><span>${isRetryRound ? "苦手復習" : "1周"}完了！</span>`;
+
+            const ringWrap = document.createElement("div");
+            ringWrap.className = "flashcard-result-ring-wrap";
+            const radius = 44;
+            const circumference = 2 * Math.PI * radius;
+            const targetOffset = circumference * (1 - accuracy / 100);
+            const ringColor = accuracy === 100 ? "#34d399" : accuracy >= 70 ? "#38bdf8" : "#fbbf24";
+
+            ringWrap.innerHTML = `
+                <svg width="112" height="112" viewBox="0 0 112 112" style="transform: rotate(-90deg);">
+                    <circle cx="56" cy="56" r="${radius}" fill="none" stroke="rgba(51, 65, 85, 0.85)" stroke-width="8" />
+                    <circle class="fc-res-ring-fg" cx="56" cy="56" r="${radius}" fill="none" stroke="${ringColor}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${circumference.toFixed(2)}" stroke-dashoffset="${circumference.toFixed(2)}" />
+                </svg>
+                <div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+                    <span style="font-size: 24px; font-weight: 800; color: #ffffff; line-height: 1.1;">${accuracy}%</span>
+                    <span style="font-size: 10.5px; font-weight: 700; color: #94a3b8; margin-top: 2px;">習得率</span>
+                </div>
+            `;
+
+            const statsGrid = document.createElement("div");
+            statsGrid.className = "flashcard-result-stats";
+            statsGrid.innerHTML = `
+                <div class="flashcard-result-stat-item">
+                    <span style="font-size: 11px; color: #6ee7b7; font-weight: 700;">○ 覚えた</span>
+                    <span style="font-size: 18px; color: #ffffff; font-weight: 800;">${knownCount}</span>
+                </div>
+                <div class="flashcard-result-stat-item">
+                    <span style="font-size: 11px; color: #fde68a; font-weight: 700;">△ もう一回</span>
+                    <span style="font-size: 18px; color: #ffffff; font-weight: 800;">${againCount}</span>
+                </div>
+                <div class="flashcard-result-stat-item">
+                    <span style="font-size: 11px; color: #7dd3fc; font-weight: 700;">出題数</span>
+                    <span style="font-size: 18px; color: #ffffff; font-weight: 800;">${totalCount}</span>
+                </div>
+            `;
+
+            const actionsWrap = document.createElement("div");
+            Object.assign(actionsWrap.style, {
+                display: "flex",
+                flexDirection: "column",
+                gap: "8px",
+                width: "100%",
+                maxWidth: "360px",
+                marginTop: "2px"
+            });
+
+            if (againCards.length > 0) {
+                const retryBtn = document.createElement("button");
+                retryBtn.type = "button";
+                retryBtn.innerHTML = `<i class="fa-solid fa-rotate-right" style="margin-right: 6px;"></i>間違えた ${againCards.length} 問だけ再テスト`;
+                Object.assign(retryBtn.style, {
+                    width: "100%",
+                    padding: "10px 14px",
+                    borderRadius: "10px",
+                    border: "1px solid rgba(251, 191, 36, 0.72)",
+                    backgroundColor: "rgba(245, 158, 11, 0.24)",
+                    color: "#fef3c7",
+                    fontSize: "clamp(13px, 3.5vw, 14.5px)",
+                    fontWeight: "700",
+                    cursor: "pointer"
+                });
+                retryBtn.addEventListener("click", () => {
+                    rebuildDeck(againCards, true);
+                    renderCardView();
+                });
+                actionsWrap.appendChild(retryBtn);
+            }
+
+            const subBtnRow = document.createElement("div");
+            Object.assign(subBtnRow.style, {
+                display: "flex",
+                gap: "8px",
+                width: "100%"
+            });
+
+            const restartAllBtn = document.createElement("button");
+            restartAllBtn.type = "button";
+            restartAllBtn.textContent = "全問もう一度";
+            Object.assign(restartAllBtn.style, {
+                flex: "1 1 0",
+                padding: "9px 10px",
+                borderRadius: "10px",
+                border: "1px solid #475569",
+                backgroundColor: "#1e293b",
+                color: "#f8fafc",
+                fontSize: "clamp(12px, 3.2vw, 13px)",
+                fontWeight: "600",
+                cursor: "pointer"
+            });
+            restartAllBtn.addEventListener("click", () => {
+                rebuildDeck();
+                renderCardView();
+            });
+
+            const shuffleRestartBtn = document.createElement("button");
+            shuffleRestartBtn.type = "button";
+            shuffleRestartBtn.textContent = "シャッフル再挑戦";
+            Object.assign(shuffleRestartBtn.style, {
+                flex: "1 1 0",
+                padding: "9px 10px",
+                borderRadius: "10px",
+                border: "1px solid rgba(56, 189, 248, 0.55)",
+                backgroundColor: "rgba(0, 180, 204, 0.20)",
+                color: "#7dd3fc",
+                fontSize: "clamp(12px, 3.2vw, 13px)",
+                fontWeight: "700",
+                cursor: "pointer"
+            });
+            shuffleRestartBtn.addEventListener("click", () => {
+                rebuildDeck();
+                for (let i = deck.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [deck[i], deck[j]] = [deck[j], deck[i]];
+                }
+                renderCardView();
+            });
+
+            subBtnRow.appendChild(restartAllBtn);
+            subBtnRow.appendChild(shuffleRestartBtn);
+            actionsWrap.appendChild(subBtnRow);
+
+            resultCard.appendChild(heading);
+            resultCard.appendChild(ringWrap);
+            resultCard.appendChild(statsGrid);
+            resultCard.appendChild(actionsWrap);
+            bodyArea.appendChild(resultCard);
+
+            // スコアリングの滑らかな伸長＆控えめな祝福パーティクル
+            const ringFg = ringWrap.querySelector<SVGCircleElement>(".fc-res-ring-fg");
+            const particleNodes: HTMLElement[] = [];
+            const particleAnims: Animation[] = [];
+            let particleTimer: ReturnType<typeof setTimeout> | null = null;
+
+            if (ringFg && typeof ringFg.animate === "function") {
+                const ringAnim = ringFg.animate(
+                    [
+                        { strokeDashoffset: circumference },
+                        { strokeDashoffset: targetOffset }
+                    ],
+                    {
+                        duration: 720,
+                        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                        fill: "forwards"
+                    }
+                );
+                particleAnims.push(ringAnim);
+            } else if (ringFg) {
+                ringFg.setAttribute("stroke-dashoffset", targetOffset.toFixed(2));
+            }
+
+            if (typeof resultCard.animate === "function") {
+                const sparkColors =
+                    accuracy === 100
+                        ? ["#fbbf24", "#fde68a", "#34d399", "#38bdf8", "#ffffff"]
+                        : ["#38bdf8", "#7dd3fc", "#34d399", "#fde68a", "#ffffff"];
+                const sparkCount = accuracy === 100 ? 22 : 16;
+
+                for (let i = 0; i < sparkCount; i++) {
+                    const angle = (Math.PI * 2 * i) / sparkCount + (i % 2 === 0 ? 0.1 : -0.1);
+                    const dist = 58 + (i % 4) * 18;
+                    const dx = Math.cos(angle) * dist;
+                    const dy = Math.sin(angle) * dist;
+                    const size = i % 3 === 0 ? 5 : 3.5;
+                    const color = sparkColors[i % sparkColors.length];
+
+                    const spark = document.createElement("span");
+                    spark.className = "flashcard-result-spark";
+                    spark.style.left = "50%";
+                    spark.style.top = "106px";
+                    spark.style.width = `${size}px`;
+                    spark.style.height = `${size}px`;
+                    spark.style.backgroundColor = color;
+                    spark.style.boxShadow = `0 0 8px ${color}`;
+                    resultCard.appendChild(spark);
+                    particleNodes.push(spark);
+
+                    const anim = spark.animate(
+                        [
+                            { transform: "translate3d(-50%, -50%, 0) scale(0.4)", opacity: 0.95 },
+                            {
+                                transform: `translate3d(calc(-50% + ${(dx * 0.78).toFixed(1)}px), calc(-50% + ${(dy * 0.78).toFixed(1)}px), 0) scale(1.05)`,
+                                opacity: 0.9,
+                                offset: 0.55
+                            },
+                            {
+                                transform: `translate3d(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${(dy + 12).toFixed(1)}px), 0) scale(0.15)`,
+                                opacity: 0
+                            }
+                        ],
+                        {
+                            duration: 720 + (i % 3) * 90,
+                            delay: 60 + (i % 4) * 25,
+                            easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                            fill: "forwards"
+                        }
+                    );
+                    particleAnims.push(anim);
+                }
+
+                particleTimer = setTimeout(() => {
+                    particleTimer = null;
+                    particleNodes.forEach(n => n.remove());
+                    particleNodes.length = 0;
+                }, 1150);
+            }
+
+            cancelResultParticles = () => {
+                if (particleTimer) {
+                    clearTimeout(particleTimer);
+                    particleTimer = null;
+                }
+                particleAnims.forEach(a => a.cancel());
+                particleNodes.forEach(n => n.remove());
+            };
+
+            return;
+        }
+
+        // ステータス行（習得・要復習カウント＋自動発音トグル）＋極細プログレスバー
+        const statusRow = document.createElement("div");
+        statusRow.className = "flashcard-status-row";
+
+        const statusSummaryEl = document.createElement("div");
+        statusSummaryEl.className = "flashcard-status-summary";
+
+        const autoAudioBtn = document.createElement("button");
+        autoAudioBtn.type = "button";
+        autoAudioBtn.className = `flashcard-auto-audio-btn${autoAudioEnabled ? " is-on" : ""}`;
+
+        const syncAutoAudioBtn = (): void => {
+            autoAudioBtn.classList.toggle("is-on", autoAudioEnabled);
+            autoAudioBtn.innerHTML = autoAudioEnabled
+                ? `<i class="fa-solid fa-volume-high"></i><span>自動発音 ON</span>`
+                : `<i class="fa-solid fa-volume-xmark"></i><span>自動発音 OFF</span>`;
+        };
+        syncAutoAudioBtn();
+
+        autoAudioBtn.addEventListener("click", (e: MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            autoAudioEnabled = !autoAudioEnabled;
+            saveAutoAudioSetting(autoAudioEnabled);
+            syncAutoAudioBtn();
+            if (!autoAudioEnabled) {
+                stopSharedAudio();
+            } else {
+                const cur = deck[currentCardIndex];
+                if (cur && (cardDirection === "en-to-ja" || isCardFlipped)) {
+                    const targetBtn = isCardFlipped
+                        ? activeCardObj.backAudioBtn
+                        : activeCardObj.frontAudioBtn;
+                    void playWordAudio(cur.word, cur.partOfSpeech, targetBtn);
+                }
+            }
+        });
+
+        statusRow.appendChild(statusSummaryEl);
+        statusRow.appendChild(autoAudioBtn);
+        bodyArea.appendChild(statusRow);
+
+        const progressTrack = document.createElement("div");
+        progressTrack.className = "flashcard-progress-track";
+        const progressFill = document.createElement("div");
+        progressFill.className = "flashcard-progress-fill";
+        progressTrack.appendChild(progressFill);
+        bodyArea.appendChild(progressTrack);
+
+        const updateProgressUi = (): void => {
+            const knownCount = deck.filter(
+                c => cardResults.get(c.searchValue.toLowerCase()) === "known"
+            ).length;
+            const againCount = deck.filter(
+                c => cardResults.get(c.searchValue.toLowerCase()) === "again"
+            ).length;
+            const pct = deck.length > 0 ? Math.min(100, Math.round(((currentCardIndex + 1) / deck.length) * 100)) : 0;
+            progressFill.style.width = `${pct}%`;
+
+            const retryTag = isRetryRound ? `<span class="flashcard-retry-badge">苦手復習</span>` : "";
+            statusSummaryEl.innerHTML = `${retryTag}<span>${currentCardIndex + 1} / ${deck.length}</span><span style="color: #6ee7b7;">○ ${knownCount}</span><span style="color: #fde68a;">△ ${againCount}</span>`;
+        };
+        updateProgressUi();
 
         // カードが左右にスライドして出入りするステージ枠（要素外へはみ出たカードを隠す）
         const cardViewport = document.createElement("div");
         Object.assign(cardViewport.style, {
             width: "100%",
-            height: "clamp(300px, 48dvh, 420px)",
+            height: "clamp(250px, 42dvh, 380px)",
             position: "relative",
             overflow: "hidden",
             borderRadius: "12px"
@@ -5473,8 +6565,14 @@ function openBookmarkModal(
         const buildCardElement = (
             cardIndex: number,
             initialFlipped: boolean
-        ): { element: HTMLElement; flip: () => void } => {
+        ): {
+            element: HTMLElement;
+            flip: () => void;
+            frontAudioBtn: HTMLButtonElement | null;
+            backAudioBtn: HTMLButtonElement;
+        } => {
             const cardData = deck[cardIndex];
+            const cardStatus = cardResults.get(cardData.searchValue.toLowerCase());
 
             const cardBox = document.createElement("div");
             cardBox.className = "flashcard-3d-scene";
@@ -5492,16 +6590,66 @@ function openBookmarkModal(
             const cardFlipInner = document.createElement("div");
             cardFlipInner.className = `flashcard-3d-inner${initialFlipped ? " is-flipped" : ""}`;
 
+            const createCardAudioBtn = (withLabel: boolean): HTMLButtonElement => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "flashcard-audio-btn";
+                btn.title = "発音を再生";
+                btn.setAttribute("aria-label", `${cardData.word} の発音を再生`);
+                if (withLabel) {
+                    Object.assign(btn.style, {
+                        marginTop: "14px",
+                        padding: "6px 14px",
+                        fontSize: "12.5px",
+                        fontWeight: "700"
+                    });
+                    btn.innerHTML = `<i class="fa-solid fa-volume-high"></i><span>発音</span>`;
+                } else {
+                    Object.assign(btn.style, {
+                        width: "30px",
+                        height: "30px",
+                        padding: "0",
+                        fontSize: "13px"
+                    });
+                    btn.innerHTML = `<i class="fa-solid fa-volume-high"></i>`;
+                }
+                btn.addEventListener("pointerdown", (ev: PointerEvent) => {
+                    ev.stopPropagation();
+                });
+                btn.addEventListener("touchstart", (ev: TouchEvent) => {
+                    ev.stopPropagation();
+                }, { passive: true });
+                btn.addEventListener("click", (ev: MouseEvent) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    void playWordAudio(cardData.word, cardData.partOfSpeech, btn);
+                });
+                return btn;
+            };
+
             const appendFaceBadges = (faceEl: HTMLElement, isBackFace: boolean): void => {
                 const badge = document.createElement("div");
                 Object.assign(badge.style, {
                     position: "absolute",
                     top: "10px",
                     left: "clamp(10px, 3vw, 16px)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
                     fontSize: "12px",
                     color: "#94a3b8"
                 });
-                badge.textContent = `${cardIndex + 1} / ${deck.length}`;
+
+                const idxSpan = document.createElement("span");
+                idxSpan.textContent = `${cardIndex + 1} / ${deck.length}`;
+                badge.appendChild(idxSpan);
+
+                if (cardStatus) {
+                    const tag = document.createElement("span");
+                    tag.className = `flashcard-card-status-tag ${cardStatus === "known" ? "is-known" : "is-again"}`;
+                    tag.textContent = cardStatus === "known" ? "○ 覚えた" : "△ もう一回";
+                    badge.appendChild(tag);
+                }
 
                 const flipGuide = document.createElement("div");
                 Object.assign(flipGuide.style, {
@@ -5535,6 +6683,7 @@ function openBookmarkModal(
                 overflow: "auto"
             });
 
+            let frontAudioBtn: HTMLButtonElement | null = null;
             if (cardDirection === "en-to-ja") {
                 const wordTitle = document.createElement("div");
                 Object.assign(wordTitle.style, {
@@ -5545,6 +6694,9 @@ function openBookmarkModal(
                 });
                 wordTitle.textContent = cardData.word;
                 frontContentWrap.appendChild(wordTitle);
+
+                frontAudioBtn = createCardAudioBtn(true);
+                frontContentWrap.appendChild(frontAudioBtn);
             } else {
                 // ⑤ 日本語→英語のとき、カード表面は単語の意味のみを表示（下のヒント部分は削除）
                 const meaningTitle = document.createElement("div");
@@ -5577,17 +6729,30 @@ function openBookmarkModal(
                 overflow: "hidden"
             });
 
+            const ansWordRow = document.createElement("div");
+            Object.assign(ansWordRow.style, {
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "8px",
+                marginBottom: "4px",
+                flexShrink: "0",
+                maxWidth: "100%"
+            });
+
             const ansWord = document.createElement("div");
             Object.assign(ansWord.style, {
                 fontSize: "clamp(20px, 5.2vw, 24px)",
                 fontWeight: "700",
-                color: "#ffffff",
-                marginBottom: "4px",
-                flexShrink: "0"
+                color: "#ffffff"
             });
             ansWord.textContent = cardData.numStr
                 ? `${cardData.numStr}. ${cardData.word}`
                 : cardData.word;
+
+            const backAudioBtn = createCardAudioBtn(false);
+            ansWordRow.appendChild(ansWord);
+            ansWordRow.appendChild(backAudioBtn);
 
             const ansMeaning = document.createElement("div");
             Object.assign(ansMeaning.style, {
@@ -5599,7 +6764,7 @@ function openBookmarkModal(
             });
             ansMeaning.textContent = cardData.meanings.join(" ・ ");
 
-            backContentWrap.appendChild(ansWord);
+            backContentWrap.appendChild(ansWordRow);
             backContentWrap.appendChild(ansMeaning);
 
             let mlScrollBox: HTMLElement | null = null;
@@ -5642,6 +6807,11 @@ function openBookmarkModal(
                 cardFlipInner.classList.toggle("is-flipped", localFlipped);
                 frontFace.style.pointerEvents = localFlipped ? "none" : "auto";
                 backFace.style.pointerEvents = localFlipped ? "auto" : "none";
+                if (localFlipped && autoAudioEnabled && cardDirection === "ja-to-en") {
+                    void playWordAudio(cardData.word, cardData.partOfSpeech, backAudioBtn);
+                } else if (!localFlipped) {
+                    stopSharedAudio();
+                }
             };
 
             let downX = 0;
@@ -5679,7 +6849,7 @@ function openBookmarkModal(
                 performFlip();
             });
 
-            return { element: cardBox, flip: performFlip };
+            return { element: cardBox, flip: performFlip, frontAudioBtn, backAudioBtn };
         };
 
         let activeCardObj = buildCardElement(currentCardIndex, isCardFlipped);
@@ -5688,10 +6858,46 @@ function openBookmarkModal(
         bodyArea.appendChild(cardViewport);
 
         let slideTimer: ReturnType<typeof setTimeout> | null = null;
+        let autoAudioTimer: ReturnType<typeof setTimeout> | null = null;
         let outgoingCardEls: HTMLElement[] = [];
         let activeCardAnims: Animation[] = [];
+        let syncJudgeButtonsUi: (() => void) | null = null;
+
+        const clearAutoAudioTimer = (): void => {
+            if (autoAudioTimer) {
+                clearTimeout(autoAudioTimer);
+                autoAudioTimer = null;
+            }
+        };
+        cancelPendingAutoAudio = clearAutoAudioTimer;
+
+        const scheduleAutoAudioForFront = (delayMs: number): void => {
+            clearAutoAudioTimer();
+            if (!autoAudioEnabled || cardDirection !== "en-to-ja" || isCardFlipped) return;
+            const targetIndex = currentCardIndex;
+            autoAudioTimer = setTimeout(() => {
+                autoAudioTimer = null;
+                if (
+                    isClosingModal ||
+                    !autoAudioEnabled ||
+                    cardDirection !== "en-to-ja" ||
+                    isCardFlipped ||
+                    isShowingResult ||
+                    currentCardIndex !== targetIndex ||
+                    !cardViewport.isConnected
+                ) {
+                    return;
+                }
+                const targetCard = deck[targetIndex];
+                if (targetCard) {
+                    void playWordAudio(targetCard.word, targetCard.partOfSpeech, activeCardObj.frontAudioBtn);
+                }
+            }, delayMs);
+        };
 
         const clearPendingCardAnimations = (): void => {
+            clearAutoAudioTimer();
+            stopSharedAudio();
             if (cancelSwipeHint) {
                 cancelSwipeHint(true);
                 cancelSwipeHint = null;
@@ -5736,6 +6942,10 @@ function openBookmarkModal(
             const newCardEl = newCardObj.element;
             activeCardObj = newCardObj;
             toggleCardFlip = newCardObj.flip;
+
+            updateProgressUi();
+            if (syncJudgeButtonsUi) syncJudgeButtonsUi();
+            scheduleAutoAudioForFront(220);
 
             // next: 新カードは右(+108%)から登場し、旧カードは左(-108%)へ消える
             // prev: 新カードは左(-108%)から登場し、旧カードは右(+108%)へ消える
@@ -5898,11 +7108,16 @@ function openBookmarkModal(
             activeCardObj = newCardObj;
             toggleCardFlip = newCardObj.flip;
 
+            updateProgressUi();
+            if (syncJudgeButtonsUi) syncJudgeButtonsUi();
+
             if (typeof newCardEl.animate !== "function") {
                 oldCardEl.remove();
                 cardViewport.appendChild(newCardEl);
+                scheduleAutoAudioForFront(160);
                 return;
             }
+            scheduleAutoAudioForFront(780);
 
             const vw = cardViewport.clientWidth || 320;
             const vh = cardViewport.clientHeight || 340;
@@ -6221,13 +7436,61 @@ function openBookmarkModal(
             }, delayMs);
         }
 
+        // 仕分けボタン（△ もう一回 / ○ 覚えた）
+        const judgeBar = document.createElement("div");
+        judgeBar.className = "flashcard-judge-bar";
+
+        const againBtn = document.createElement("button");
+        againBtn.type = "button";
+        againBtn.className = "flashcard-judge-btn is-again";
+        againBtn.innerHTML = `<i class="fa-solid fa-rotate-left"></i><span>△ もう一回</span>`;
+
+        const knownBtn = document.createElement("button");
+        knownBtn.type = "button";
+        knownBtn.className = "flashcard-judge-btn is-known";
+        knownBtn.innerHTML = `<i class="fa-solid fa-check"></i><span>○ 覚えた</span>`;
+
+        syncJudgeButtonsUi = (): void => {
+            const cur = deck[currentCardIndex];
+            const status = cur ? cardResults.get(cur.searchValue.toLowerCase()) : undefined;
+            againBtn.classList.toggle("is-selected", status === "again");
+            knownBtn.classList.toggle("is-selected", status === "known");
+        };
+        syncJudgeButtonsUi();
+
+        const judgeCurrentCard = (status: "known" | "again"): void => {
+            const cur = deck[currentCardIndex];
+            if (!cur) return;
+            cardResults.set(cur.searchValue.toLowerCase(), status);
+            updateProgressUi();
+            if (syncJudgeButtonsUi) syncJudgeButtonsUi();
+
+            if (currentCardIndex >= deck.length - 1) {
+                clearPendingCardAnimations();
+                isShowingResult = true;
+                renderCardView();
+            } else {
+                slideToCard("next");
+            }
+        };
+
+        againBtn.addEventListener("click", () => judgeCurrentCard("again"));
+        knownBtn.addEventListener("click", () => judgeCurrentCard("known"));
+
+        judgeBar.appendChild(againBtn);
+        judgeBar.appendChild(knownBtn);
+        bodyArea.appendChild(judgeBar);
+
+        // 自動発音ON時（英語→日本語）：初回表示時にも発音再生
+        scheduleAutoAudioForFront(originEl && currentCardIndex === 0 ? 520 : 180);
+
         // ①・② 下部ナビゲーションボタン（prev / 辞書ページへ / next・折り返し防止）
         const navBar = document.createElement("div");
         Object.assign(navBar.style, {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            marginTop: "16px",
+            marginTop: "10px",
             gap: "8px",
             flexWrap: "nowrap"
         });
@@ -6338,6 +7601,11 @@ function openBookmarkModal(
     window.addEventListener("keydown", handleModalKeydown);
 
     listTabBtn.addEventListener("click", () => {
+        stopSharedAudio();
+        if (cancelModalWarp) {
+            cancelModalWarp();
+            cancelModalWarp = null;
+        }
         if (cancelSwipeHint) {
             cancelSwipeHint(false);
             cancelSwipeHint = null;
@@ -6346,6 +7614,7 @@ function openBookmarkModal(
         renderListView();
     });
     cardTabBtn.addEventListener("click", () => {
+        stopSharedAudio();
         if (cancelModalWarp) {
             cancelModalWarp();
             cancelModalWarp = null;
