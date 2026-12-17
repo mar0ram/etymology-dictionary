@@ -4499,26 +4499,27 @@ function openBookmarkModal(
                 .flashcard-swipe-stage {
                     position: relative;
                     width: min(220px, 76%);
-                    height: 68px;
+                    height: 84px;
                     display: flex;
                     align-items: center;
                     justify-content: center;
                 }
                 .flashcard-swipe-trail-svg {
                     position: absolute;
-                    inset: 0;
+                    top: 0;
+                    left: 0;
                     width: 100%;
-                    height: 100%;
+                    height: 28px;
                     overflow: visible;
                 }
                 .flashcard-swipe-hand {
                     position: absolute;
                     left: 50%;
-                    top: 50%;
+                    top: 34px;
                     width: 48px;
                     height: 48px;
                     margin-left: -24px;
-                    margin-top: -24px;
+                    margin-top: 0;
                     border-radius: 9999px;
                     background: radial-gradient(circle, rgba(56, 189, 248, 0.34) 0%, rgba(15, 23, 42, 0.72) 72%);
                     border: 1.5px solid rgba(125, 211, 252, 0.85);
@@ -5244,24 +5245,28 @@ function openBookmarkModal(
                 const svgNs = "http://www.w3.org/2000/svg";
                 const trailSvg = document.createElementNS(svgNs, "svg");
                 trailSvg.setAttribute("class", "flashcard-swipe-trail-svg");
-                trailSvg.setAttribute("viewBox", "0 0 220 68");
+                trailSvg.setAttribute("viewBox", "0 0 220 28");
                 trailSvg.innerHTML = `
                     <defs>
-                        <linearGradient id="fcSwipeLeftGrad" x1="100%" y1="0%" x2="0%" y2="0%">
-                            <stop offset="0%" stop-color="rgba(56, 189, 248, 0.1)" />
-                            <stop offset="55%" stop-color="rgba(56, 189, 248, 0.85)" />
+                        <linearGradient id="fcSwipeLeftGrad" gradientUnits="userSpaceOnUse" x1="176" y1="14" x2="44" y2="14">
+                            <stop offset="0%" stop-color="rgba(56, 189, 248, 0.25)" />
+                            <stop offset="55%" stop-color="rgba(56, 189, 248, 0.88)" />
                             <stop offset="100%" stop-color="rgba(224, 242, 254, 1)" />
                         </linearGradient>
-                        <linearGradient id="fcSwipeRightGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <stop offset="0%" stop-color="rgba(56, 189, 248, 0.1)" />
-                            <stop offset="55%" stop-color="rgba(56, 189, 248, 0.85)" />
+                        <linearGradient id="fcSwipeRightGrad" gradientUnits="userSpaceOnUse" x1="44" y1="14" x2="176" y2="14">
+                            <stop offset="0%" stop-color="rgba(56, 189, 248, 0.25)" />
+                            <stop offset="55%" stop-color="rgba(56, 189, 248, 0.88)" />
                             <stop offset="100%" stop-color="rgba(224, 242, 254, 1)" />
                         </linearGradient>
                     </defs>
-                    <path class="fc-trail-left" d="M 176 34 L 44 34" fill="none" stroke="url(#fcSwipeLeftGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="136" stroke-dashoffset="136" opacity="0" />
-                    <path class="fc-arrow-left" d="M 54 26 L 42 34 L 54 42" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0" />
-                    <path class="fc-trail-right" d="M 44 34 L 176 34" fill="none" stroke="url(#fcSwipeRightGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="136" stroke-dashoffset="136" opacity="0" />
-                    <path class="fc-arrow-right" d="M 166 26 L 178 34 L 166 42" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0" />
+                    <g class="fc-left-arrow-group" opacity="0">
+                        <path d="M 176 14 L 44 14" fill="none" stroke="url(#fcSwipeLeftGrad)" stroke-width="3" stroke-linecap="round" />
+                        <path d="M 54 6 L 42 14 L 54 22" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </g>
+                    <g class="fc-right-arrow-group" opacity="0">
+                        <path d="M 44 14 L 176 14" fill="none" stroke="url(#fcSwipeRightGrad)" stroke-width="3" stroke-linecap="round" />
+                        <path d="M 166 6 L 178 14 L 166 22" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                    </g>
                 `;
 
                 const handBadge = document.createElement("div");
@@ -5301,60 +5306,33 @@ function openBookmarkModal(
                 );
                 hintAnims.push(handAnim);
 
-                const trailLeft = trailSvg.querySelector<SVGPathElement>(".fc-trail-left");
-                const arrowLeft = trailSvg.querySelector<SVGPathElement>(".fc-arrow-left");
-                const trailRight = trailSvg.querySelector<SVGPathElement>(".fc-trail-right");
-                const arrowRight = trailSvg.querySelector<SVGPathElement>(".fc-arrow-right");
+                const leftArrowGroup = trailSvg.querySelector<SVGGElement>(".fc-left-arrow-group");
+                const rightArrowGroup = trailSvg.querySelector<SVGGElement>(".fc-right-arrow-group");
 
-                if (trailLeft) {
+                if (leftArrowGroup) {
                     hintAnims.push(
-                        trailLeft.animate(
-                            [
-                                { strokeDashoffset: 136, opacity: 0 },
-                                { strokeDashoffset: 136, opacity: 0.9, offset: 0.10 },
-                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.44 },
-                                { strokeDashoffset: 0, opacity: 0, offset: 0.54 },
-                                { strokeDashoffset: 0, opacity: 0 }
-                            ],
-                            { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
-                        )
-                    );
-                }
-                if (arrowLeft) {
-                    hintAnims.push(
-                        arrowLeft.animate(
+                        leftArrowGroup.animate(
                             [
                                 { opacity: 0 },
-                                { opacity: 0, offset: 0.36 },
+                                { opacity: 0, offset: 0.05 },
+                                { opacity: 1, offset: 0.10 },
                                 { opacity: 1, offset: 0.44 },
-                                { opacity: 0, offset: 0.54 },
+                                { opacity: 0, offset: 0.50 },
                                 { opacity: 0 }
                             ],
                             { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
                         )
                     );
                 }
-                if (trailRight) {
+                if (rightArrowGroup) {
                     hintAnims.push(
-                        trailRight.animate(
-                            [
-                                { strokeDashoffset: 136, opacity: 0 },
-                                { strokeDashoffset: 136, opacity: 0, offset: 0.52 },
-                                { strokeDashoffset: 136, opacity: 0.9, offset: 0.54 },
-                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.88 },
-                                { strokeDashoffset: 0, opacity: 0 }
-                            ],
-                            { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
-                        )
-                    );
-                }
-                if (arrowRight) {
-                    hintAnims.push(
-                        arrowRight.animate(
+                        rightArrowGroup.animate(
                             [
                                 { opacity: 0 },
-                                { opacity: 0, offset: 0.80 },
+                                { opacity: 0, offset: 0.50 },
+                                { opacity: 1, offset: 0.54 },
                                 { opacity: 1, offset: 0.88 },
+                                { opacity: 0, offset: 0.96 },
                                 { opacity: 0 }
                             ],
                             { duration: SWIPE_MOTION_DURATION, easing: "ease-in-out", fill: "forwards" }
