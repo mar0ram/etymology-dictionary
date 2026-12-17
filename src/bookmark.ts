@@ -20,10 +20,59 @@ interface FlashcardData {
 }
 
 const BOOKMARK_STORAGE_KEY = "word_bookmarks_v1";
+const WEAK_WORDS_STORAGE_KEY = "word_weak_marks_v1";
 const SWIPE_HINT_SHOWN_STORAGE_KEY = "flashcard_swipe_hint_shown_v1";
 let swipeHintShownInMemory = false;
 let isStorageNoticeDismissed = false;
 let bookmarks: BookmarkItem[] = [];
+let weakWordSet = new Set<string>();
+
+try {
+    const rawWeak = JSON.parse(localStorage.getItem(WEAK_WORDS_STORAGE_KEY) || "[]");
+    if (Array.isArray(rawWeak)) {
+        weakWordSet = new Set(
+            rawWeak
+                .filter((v): v is string => typeof v === "string" && v.trim() !== "")
+                .map(v => v.trim().toLowerCase())
+        );
+    }
+} catch {
+    weakWordSet = new Set<string>();
+}
+
+function saveWeakWordsToStorage(): void {
+    try {
+        localStorage.setItem(WEAK_WORDS_STORAGE_KEY, JSON.stringify([...weakWordSet]));
+    } catch {
+        // ストレージ上限時はメモリ上のみ保持
+    }
+}
+
+function isWeakBookmark(item: BookmarkItem): boolean {
+    const valKey = item.searchValue.trim().toLowerCase();
+    const wordKey = item.word.trim().toLowerCase();
+    return weakWordSet.has(valKey) || (wordKey !== "" && weakWordSet.has(wordKey));
+}
+
+function setWeakWordState(searchValue: string, isWeak: boolean, word = ""): void {
+    const valKey = searchValue.trim().toLowerCase();
+    const wordKey = word.trim().toLowerCase();
+    if (!valKey && !wordKey) return;
+
+    if (isWeak) {
+        if (valKey) weakWordSet.add(valKey);
+    } else {
+        if (valKey) weakWordSet.delete(valKey);
+        if (wordKey) weakWordSet.delete(wordKey);
+    }
+    saveWeakWordsToStorage();
+}
+
+function clearAllWeakWords(): void {
+    if (weakWordSet.size === 0) return;
+    weakWordSet.clear();
+    saveWeakWordsToStorage();
+}
 
 // Safari / iOS・iPadOSブラウザなど、7日間未利用でlocalStorageが自動消去される環境かを判定
 // （ホーム画面に追加したスタンドアロン／PWA起動時は対象外のため除外）
@@ -691,7 +740,9 @@ export function toggleBookmark(item: DictionaryEntry, isNumberSearch: boolean): 
 
 function removeBookmarkByValue(searchValue: string): void {
     const target = searchValue.trim().toLowerCase();
+    const removedItem = bookmarks.find(b => b.searchValue.trim().toLowerCase() === target);
     bookmarks = bookmarks.filter(b => b.searchValue.trim().toLowerCase() !== target);
+    setWeakWordState(target, false, removedItem ? removedItem.word : "");
     saveBookmarksToStorage();
     updateNavBadge();
     syncPageBookmarkButtons();
@@ -1050,6 +1101,143 @@ function buildFlashcardData(
         meanings,
         mlHtml: mlHtmlParts.join("<br><br>")
     };
+}
+
+// 現在表示中の単語・熟語エントリに紐づく関連語（related* フィールド）からフラッシュカード一覧を生成
+function getCurrentRelatedCards(data: DictionaryData): FlashcardData[] {
+    if (!currentDockEntry || !currentDockEntry.word) return [];
+
+    const wordByLower = new Map<string, DictionaryEntry>();
+    const wordByNum = new Map<string, DictionaryEntry>();
+    (data.words || []).forEach(entry => {
+        if (entry.word) {
+            const lw = String(entry.word).trim().toLowerCase();
+            if (lw && !wordByLower.has(lw)) wordByLower.set(lw, entry);
+        }
+        if (entry.num !== undefined && entry.num !== "") {
+            const n = String(entry.num).trim();
+            if (n && !wordByNum.has(n)) wordByNum.set(n, entry);
+        }
+    });
+
+    const idiomByLower = new Map<string, DictionaryEntry>();
+    const idiomByNum = new Map<string, DictionaryEntry>();
+    (data.idioms || []).forEach(entry => {
+        if (entry.word) {
+            const lw = String(entry.word).trim().toLowerCase();
+            if (lw && !idiomByLower.has(lw)) idiomByLower.set(lw, entry);
+        }
+        if (entry.num !== undefined && entry.num !== "") {
+            const n = String(entry.num).trim();
+            if (n && !idiomByNum.has(n)) idiomByNum.set(n, entry);
+        }
+    });
+
+    const selfWordLower = String(currentDockEntry.word).trim().toLowerCase();
+    const selfNumStr =
+        currentDockEntry.num !== undefined && currentDockEntry.num !== ""
+            ? String(currentDockEntry.num).trim()
+            : "";
+
+    const relatedKeys = Object.keys(currentDockEntry)
+        .filter(k => {
+            const lk = k.toLowerCase();
+            return lk.startsWith("related") && !lk.includes("image");
+        })
+        .sort((a, b) => {
+            const na = parseInt(a.replace(/\D+/g, ""), 10);
+            const nb = parseInt(b.replace(/\D+/g, ""), 10);
+            if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+            return a.localeCompare(b);
+        });
+
+    const resolveToken = (rawToken: string): { entry: DictionaryEntry; isIdiom: boolean } | null => {
+        const stripped = rawToken.replace(/<[^>]+>/g, " ").trim();
+        if (!stripped || /\.(png|jpe?g|webp|gif|svg)$/i.test(stripped)) return null;
+
+        if (/^[0-9]+$/.test(stripped)) {
+            if (currentDockIsNumber) {
+                const ie = idiomByNum.get(stripped);
+                if (ie) return { entry: ie, isIdiom: true };
+                const we = wordByNum.get(stripped);
+                if (we) return { entry: we, isIdiom: false };
+            } else {
+                const we = wordByNum.get(stripped);
+                if (we) return { entry: we, isIdiom: false };
+                const ie = idiomByNum.get(stripped);
+                if (ie) return { entry: ie, isIdiom: true };
+            }
+            return null;
+        }
+
+        const directLower = stripped.toLowerCase();
+        const directWord = wordByLower.get(directLower);
+        if (directWord) return { entry: directWord, isIdiom: false };
+        const directIdiom = idiomByLower.get(directLower);
+        if (directIdiom) return { entry: directIdiom, isIdiom: true };
+
+        const cleaned = stripped
+            .replace(/^\d+\s*\.\s*/, "")
+            .replace(/[（(][^）)]*[）)]/g, "")
+            .replace(/[：:].*$/, "")
+            .trim()
+            .toLowerCase();
+        if (!cleaned) return null;
+
+        const cleanedWord = wordByLower.get(cleaned);
+        if (cleanedWord) return { entry: cleanedWord, isIdiom: false };
+        const cleanedIdiom = idiomByLower.get(cleaned);
+        if (cleanedIdiom) return { entry: cleanedIdiom, isIdiom: true };
+
+        return null;
+    };
+
+    const seenKeys = new Set<string>();
+    const cards: FlashcardData[] = [];
+
+    const processRawValue = (val: unknown): void => {
+        if (val === null || val === undefined) return;
+        if (Array.isArray(val)) {
+            val.forEach(processRawValue);
+            return;
+        }
+        const str = String(val).trim();
+        if (!str || /<img\b/i.test(str)) return;
+
+        const tokens = str
+            .split(/[\r\n,，、;]+/)
+            .map(t => t.trim())
+            .filter(Boolean);
+
+        tokens.forEach(token => {
+            const resolved = resolveToken(token);
+            if (!resolved || !resolved.entry.word) return;
+
+            const w = String(resolved.entry.word).trim();
+            const n =
+                resolved.entry.num !== undefined && resolved.entry.num !== ""
+                    ? String(resolved.entry.num).trim()
+                    : "";
+
+            if (w.toLowerCase() === selfWordLower && (!selfNumStr || !n || n === selfNumStr)) {
+                return;
+            }
+
+            const searchValue = resolved.isIdiom && n ? n : w;
+            const dedupKey = `${resolved.isIdiom ? "i" : "w"}:${searchValue.toLowerCase()}`;
+            if (seenKeys.has(dedupKey)) return;
+            seenKeys.add(dedupKey);
+
+            const card = buildFlashcardData(searchValue, w, data);
+            if (card) {
+                cards.push(card);
+            }
+        });
+    };
+
+    relatedKeys.forEach(k => processRawValue(currentDockEntry![k]));
+
+    return cards;
 }
 
 let navBadgeEl: HTMLElement | null = null;
@@ -4291,6 +4479,155 @@ function openBookmarkModal(
             .bookmark-modal-body-scroll::-webkit-scrollbar-corner {
                 background: transparent;
             }
+            .bookmark-list-tools-row {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                margin-bottom: clamp(8px, 2.2vw, 10px);
+                width: 100%;
+                box-sizing: border-box;
+            }
+            .bookmark-quick-search-wrap {
+                position: relative;
+                flex: 1 1 auto;
+                min-width: 0;
+                display: flex;
+                align-items: center;
+            }
+            .bookmark-quick-search-icon {
+                position: absolute;
+                left: 10px;
+                font-size: 12px;
+                color: #64748b;
+                pointer-events: none;
+            }
+            .bookmark-quick-search-input {
+                width: 100%;
+                height: clamp(32px, 8vw, 35px);
+                padding: 0 28px 0 30px;
+                border-radius: 8px;
+                border: 1px solid #334155;
+                background-color: #1e293b;
+                color: #f8fafc;
+                font-size: clamp(12px, 3.2vw, 13px);
+                font-weight: 500;
+                outline: none;
+                box-sizing: border-box;
+                transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+            }
+            .bookmark-quick-search-input::placeholder {
+                color: #64748b;
+            }
+            .bookmark-quick-search-input:focus {
+                border-color: #00b4cc;
+                background-color: #0f172a;
+                box-shadow: 0 0 0 2px rgba(0, 180, 204, 0.20);
+            }
+            .bookmark-quick-search-clear {
+                position: absolute;
+                right: 6px;
+                width: 20px;
+                height: 20px;
+                padding: 0;
+                border: none;
+                border-radius: 999px;
+                background-color: rgba(148, 163, 184, 0.22);
+                color: #cbd5e1;
+                font-size: 12px;
+                line-height: 1;
+                display: none;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+            }
+            .bookmark-quick-search-clear:hover {
+                background-color: rgba(148, 163, 184, 0.38);
+                color: #ffffff;
+            }
+            .bookmark-red-sheet-btn {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 5px;
+                height: clamp(32px, 8vw, 35px);
+                padding: 0 clamp(9px, 2.4vw, 12px);
+                border-radius: 8px;
+                border: 1px solid #475569;
+                background-color: #1e293b;
+                color: #cbd5e1;
+                font-size: clamp(11px, 3vw, 12px);
+                font-weight: 700;
+                white-space: nowrap;
+                flex-shrink: 0;
+                cursor: pointer;
+                transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+            }
+            .bookmark-red-sheet-btn:hover {
+                border-color: rgba(248, 113, 113, 0.65);
+                color: #fecaca;
+            }
+            .bookmark-red-sheet-btn.is-active {
+                background: linear-gradient(135deg, rgba(220, 38, 38, 0.36) 0%, rgba(185, 28, 28, 0.48) 100%);
+                border-color: #f87171;
+                color: #fee2e2;
+                box-shadow: 0 0 12px rgba(239, 68, 68, 0.28);
+            }
+            .bookmark-weak-badge {
+                display: inline-flex;
+                align-items: center;
+                padding: 1px 6px;
+                border-radius: 999px;
+                background-color: rgba(239, 68, 68, 0.20);
+                border: 1px solid rgba(248, 113, 113, 0.55);
+                color: #fca5a5;
+                font-size: 10px;
+                font-weight: 700;
+                line-height: 1.4;
+                flex-shrink: 0;
+            }
+            .bookmark-meaning-red-masked {
+                position: relative;
+                display: inline-block;
+                min-width: min(124px, 100%);
+                max-width: 100%;
+                padding: 2px 8px;
+                border-radius: 6px;
+                background: linear-gradient(135deg, rgba(220, 38, 38, 0.62) 0%, rgba(185, 28, 28, 0.78) 100%);
+                border: 1px solid rgba(248, 113, 113, 0.72);
+                color: transparent !important;
+                user-select: none;
+                cursor: pointer;
+                box-sizing: border-box;
+                transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+            }
+            .bookmark-meaning-red-masked::after {
+                content: "タップで意味を表示";
+                position: absolute;
+                inset: 0;
+                display: flex;
+                align-items: center;
+                padding: 0 8px;
+                font-size: 10.5px;
+                font-weight: 700;
+                color: rgba(254, 226, 226, 0.90);
+                letter-spacing: 0.03em;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                pointer-events: none;
+            }
+            .bookmark-meaning-red-revealed {
+                display: inline-block;
+                max-width: 100%;
+                padding: 2px 8px;
+                border-radius: 6px;
+                background-color: rgba(239, 68, 68, 0.10);
+                border: 1px dashed rgba(248, 113, 113, 0.45);
+                color: #f1f5f9 !important;
+                cursor: pointer;
+                box-sizing: border-box;
+                transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+            }
         `;
         document.head.appendChild(modalStyle);
     }
@@ -4491,8 +4828,18 @@ function openBookmarkModal(
     // 単語帳一覧・フラッシュカード用の状態
     let activeTab: "list" | "card" = initialTab;
     let listSortOrder: "newest" | "oldest" | "alpha" = "newest";
-    let listFilterType: "all" | "word" | "idiom" = "all";
-    let cardSource: "bookmarks" | "recent" = bookmarks.length > 0 ? "bookmarks" : "recent";
+    let listFilterType: "all" | "word" | "idiom" | "weak" = "all";
+    let listSearchQuery = "";
+    let isRedSheetMode = false;
+    const revealedRedSheetKeys = new Set<string>();
+    let cardSource: "bookmarks" | "recent" | "related" =
+        bookmarks.length > 0
+            ? "bookmarks"
+            : getRecentSearches().length > 0
+                ? "recent"
+                : getCurrentRelatedCards(getData()).length > 0
+                    ? "related"
+                    : "recent";
     let cardDirection: "en-to-ja" | "ja-to-en" = "en-to-ja";
     let deck: FlashcardData[] = [];
     let currentCardIndex = 0;
@@ -4829,6 +5176,7 @@ function openBookmarkModal(
                 ev.stopPropagation();
                 confirmOverlay.remove();
                 bookmarks = [];
+                clearAllWeakWords();
                 saveBookmarksToStorage();
                 updateNavBadge();
                 syncPageBookmarkButtons();
@@ -5157,7 +5505,67 @@ function openBookmarkModal(
             return item.word.trim().includes(" ") ? "idiom" : "word";
         };
 
-        // 絞り込み（すべて / 単語 / 熟語）＆並び替え（新しい順 / 古い順 / A→Z）バー
+        const bookmarkEntries = bookmarks.map(item => {
+            const cardInfo = buildFlashcardData(item.searchValue, item.word, data);
+            const meaningText = cardInfo ? cardInfo.meanings.join(" / ") : "";
+            return {
+                item,
+                category: classifyBookmarkItem(item),
+                meaningText,
+                weak: isWeakBookmark(item)
+            };
+        });
+        const weakCount = bookmarkEntries.filter(e => e.weak).length;
+
+        // クイック検索ボックス＆赤シートモード切替バー
+        const toolsRow = document.createElement("div");
+        toolsRow.className = "bookmark-list-tools-row";
+
+        const quickSearchWrap = document.createElement("div");
+        quickSearchWrap.className = "bookmark-quick-search-wrap";
+
+        const quickSearchIcon = document.createElement("i");
+        quickSearchIcon.className = "fa-solid fa-magnifying-glass bookmark-quick-search-icon";
+
+        const quickSearchInput = document.createElement("input");
+        quickSearchInput.type = "text";
+        quickSearchInput.className = "bookmark-quick-search-input";
+        quickSearchInput.placeholder = "単語・意味で絞り込み...";
+        quickSearchInput.autocomplete = "off";
+        quickSearchInput.autocapitalize = "off";
+        quickSearchInput.spellcheck = false;
+        quickSearchInput.value = listSearchQuery;
+
+        const clearSearchBtn = document.createElement("button");
+        clearSearchBtn.type = "button";
+        clearSearchBtn.className = "bookmark-quick-search-clear";
+        clearSearchBtn.setAttribute("aria-label", "検索条件をクリア");
+        clearSearchBtn.textContent = "×";
+        clearSearchBtn.style.display = listSearchQuery ? "inline-flex" : "none";
+
+        quickSearchWrap.appendChild(quickSearchIcon);
+        quickSearchWrap.appendChild(quickSearchInput);
+        quickSearchWrap.appendChild(clearSearchBtn);
+
+        const redSheetBtn = document.createElement("button");
+        redSheetBtn.type = "button";
+        redSheetBtn.className = `bookmark-red-sheet-btn${isRedSheetMode ? " is-active" : ""}`;
+        redSheetBtn.title = "日本語訳を赤シートで隠し、タップした行だけ確認できます";
+
+        const syncRedSheetBtn = (): void => {
+            redSheetBtn.classList.toggle("is-active", isRedSheetMode);
+            redSheetBtn.setAttribute("aria-pressed", String(isRedSheetMode));
+            redSheetBtn.innerHTML = isRedSheetMode
+                ? `<i class="fa-solid fa-eye-slash"></i><span>赤シート ON</span>`
+                : `<i class="fa-solid fa-eye"></i><span>赤シート</span>`;
+        };
+        syncRedSheetBtn();
+
+        toolsRow.appendChild(quickSearchWrap);
+        toolsRow.appendChild(redSheetBtn);
+        bodyArea.appendChild(toolsRow);
+
+        // 絞り込み（すべて / 単語 / 熟語 / 苦手）＆並び替え（新しい順 / 古い順 / A→Z）バー
         const filterSortBar = document.createElement("div");
         Object.assign(filterSortBar.style, {
             display: "flex",
@@ -5215,11 +5623,12 @@ function openBookmarkModal(
             return group;
         };
 
-        const filterGroup = createPillGroup<"all" | "word" | "idiom">(
+        const filterGroup = createPillGroup<"all" | "word" | "idiom" | "weak">(
             [
                 { value: "all", label: "すべて" },
                 { value: "word", label: "単語" },
-                { value: "idiom", label: "熟語" }
+                { value: "idiom", label: "熟語" },
+                { value: "weak", label: weakCount > 0 ? `苦手 (${weakCount})` : "苦手" }
             ],
             listFilterType,
             val => {
@@ -5245,156 +5654,254 @@ function openBookmarkModal(
         filterSortBar.appendChild(sortGroup);
         bodyArea.appendChild(filterSortBar);
 
-        const displayedBookmarks = bookmarks
-            .filter(item => listFilterType === "all" || classifyBookmarkItem(item) === listFilterType)
-            .slice()
-            .sort((a, b) => {
-                if (listSortOrder === "oldest") {
-                    return (a.savedAt || 0) - (b.savedAt || 0);
-                }
-                if (listSortOrder === "alpha") {
-                    return a.word.localeCompare(b.word, "en", { sensitivity: "base" });
-                }
-                return (b.savedAt || 0) - (a.savedAt || 0);
-            });
-
-        if (listFilterType !== "all") {
-            countLabel.innerHTML = `表示: <span style="color: #38bdf8; font-weight: 700;">${displayedBookmarks.length}</span> / ${bookmarks.length} 件`;
-        }
-
         const listEl = document.createElement("div");
         Object.assign(listEl.style, {
             display: "flex",
             flexDirection: "column",
             gap: "clamp(6px, 1.8vw, 8px)"
         });
+        bodyArea.appendChild(listEl);
 
-        if (displayedBookmarks.length === 0) {
-            const noMatch = document.createElement("div");
-            Object.assign(noMatch.style, {
-                textAlign: "center",
-                padding: "28px 12px",
-                fontSize: "clamp(12px, 3.2vw, 13px)",
-                color: "#94a3b8",
-                backgroundColor: "rgba(30, 41, 59, 0.55)",
-                border: "1px dashed #334155",
-                borderRadius: "10px"
-            });
-            noMatch.textContent =
-                listFilterType === "idiom"
-                    ? "保存された熟語がありません。"
-                    : "保存された単語がありません。";
-            listEl.appendChild(noMatch);
-            bodyArea.appendChild(listEl);
-            return;
-        }
+        const renderListRows = (): void => {
+            listEl.innerHTML = "";
+            const trimmedQuery = listSearchQuery.trim();
+            const lowerQuery = trimmedQuery.toLowerCase();
 
-        displayedBookmarks.forEach(item => {
-            const cardInfo = buildFlashcardData(item.searchValue, item.word, data);
-            const row = document.createElement("div");
-            Object.assign(row.style, {
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                padding: "clamp(10px, 2.6vw, 12px) clamp(10px, 3vw, 14px)",
-                backgroundColor: "#1e293b",
-                border: "1px solid #334155",
-                borderRadius: "10px",
-                cursor: "pointer",
-                gap: "clamp(8px, 2.5vw, 12px)",
-                boxSizing: "border-box",
-                transition: "border-color 0.15s ease, background-color 0.15s ease"
-            });
+            const displayedEntries = bookmarkEntries
+                .filter(entry => {
+                    if (listFilterType === "weak") {
+                        if (!entry.weak) return false;
+                    } else if (listFilterType !== "all" && entry.category !== listFilterType) {
+                        return false;
+                    }
 
-            row.addEventListener("mouseenter", () => {
-                row.style.borderColor = "#00b4cc";
-            });
-            row.addEventListener("mouseleave", () => {
-                row.style.borderColor = "#334155";
-            });
+                    if (lowerQuery) {
+                        const hitWord = entry.item.word.toLowerCase().includes(lowerQuery);
+                        const hitNum = entry.item.numStr.toLowerCase().includes(lowerQuery);
+                        const hitVal = entry.item.searchValue.toLowerCase().includes(lowerQuery);
+                        const hitMeaning = entry.meaningText.toLowerCase().includes(lowerQuery);
+                        if (!hitWord && !hitNum && !hitVal && !hitMeaning) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .slice()
+                .sort((a, b) => {
+                    if (listSortOrder === "oldest") {
+                        return (a.item.savedAt || 0) - (b.item.savedAt || 0);
+                    }
+                    if (listSortOrder === "alpha") {
+                        return a.item.word.localeCompare(b.item.word, "en", { sensitivity: "base" });
+                    }
+                    return (b.item.savedAt || 0) - (a.item.savedAt || 0);
+                });
 
-            const leftCol = document.createElement("div");
-            Object.assign(leftCol.style, {
-                display: "flex",
-                flexDirection: "column",
-                flex: "1 1 auto",
-                minWidth: "0",
-                gap: "clamp(2px, 0.8vw, 4px)",
-                overflow: "hidden"
-            });
+            if (listFilterType !== "all" || trimmedQuery !== "") {
+                countLabel.innerHTML = `表示: <span style="color: #38bdf8; font-weight: 700;">${displayedEntries.length}</span> / ${bookmarks.length} 件`;
+            } else {
+                countLabel.innerHTML = `保存件数: <span style="color: #38bdf8; font-weight: 700;">${bookmarks.length}</span> 件`;
+            }
 
-            const wordLine = document.createElement("div");
-            Object.assign(wordLine.style, {
-                fontSize: "clamp(15px, 4.2vw, 17px)",
-                fontWeight: "700",
-                lineHeight: "1.3",
-                color: "#f8fafc",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis"
-            });
-            wordLine.textContent = item.numStr ? `${item.numStr}. ${item.word}` : item.word;
+            if (displayedEntries.length === 0) {
+                const noMatch = document.createElement("div");
+                Object.assign(noMatch.style, {
+                    textAlign: "center",
+                    padding: "28px 12px",
+                    fontSize: "clamp(12px, 3.2vw, 13px)",
+                    lineHeight: "1.6",
+                    color: "#94a3b8",
+                    backgroundColor: "rgba(30, 41, 59, 0.55)",
+                    border: "1px dashed #334155",
+                    borderRadius: "10px"
+                });
+                if (trimmedQuery !== "") {
+                    noMatch.textContent = `「${trimmedQuery}」に一致する単語が見つかりません。`;
+                } else if (listFilterType === "weak") {
+                    noMatch.textContent =
+                        "苦手な単語はまだありません。フラッシュカードで「間違えた」を押した単語がここに表示されます。";
+                } else if (listFilterType === "idiom") {
+                    noMatch.textContent = "保存された熟語がありません。";
+                } else {
+                    noMatch.textContent = "保存された単語がありません。";
+                }
+                listEl.appendChild(noMatch);
+                return;
+            }
 
-            const meaningLine = document.createElement("div");
-            Object.assign(meaningLine.style, {
-                fontSize: "clamp(12px, 3.2vw, 13px)",
-                lineHeight: "1.3",
-                color: "#94a3b8",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis"
-            });
-            meaningLine.textContent = cardInfo ? cardInfo.meanings.join(" / ") : "";
+            displayedEntries.forEach(entry => {
+                const { item, meaningText, weak } = entry;
+                const itemKey = item.searchValue.trim().toLowerCase();
 
-            leftCol.appendChild(wordLine);
-            leftCol.appendChild(meaningLine);
+                const row = document.createElement("div");
+                Object.assign(row.style, {
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    padding: "clamp(10px, 2.6vw, 12px) clamp(10px, 3vw, 14px)",
+                    backgroundColor: "#1e293b",
+                    border: "1px solid #334155",
+                    borderRadius: "10px",
+                    cursor: "pointer",
+                    gap: "clamp(8px, 2.5vw, 12px)",
+                    boxSizing: "border-box",
+                    transition: "border-color 0.15s ease, background-color 0.15s ease"
+                });
 
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.textContent = "削除";
-            Object.assign(delBtn.style, {
-                padding: "clamp(4px, 1.2vw, 6px) clamp(8px, 2.4vw, 11px)",
-                fontSize: "clamp(11px, 3vw, 12px)",
-                fontWeight: "600",
-                lineHeight: "1.2",
-                whiteSpace: "nowrap",
-                backgroundColor: "rgba(239, 68, 68, 0.15)",
-                color: "#f87171",
-                border: "1px solid rgba(239, 68, 68, 0.35)",
-                borderRadius: "6px",
-                cursor: "pointer",
-                flexShrink: "0",
-                transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
-            });
+                row.addEventListener("mouseenter", () => {
+                    row.style.borderColor = "#00b4cc";
+                });
+                row.addEventListener("mouseleave", () => {
+                    row.style.borderColor = "#334155";
+                });
 
-            delBtn.addEventListener("mouseenter", () => {
-                delBtn.style.backgroundColor = "rgba(239, 68, 68, 0.28)";
-                delBtn.style.borderColor = "rgba(248, 113, 113, 0.65)";
-                delBtn.style.color = "#fecaca";
-            });
-            delBtn.addEventListener("mouseleave", () => {
-                delBtn.style.backgroundColor = "rgba(239, 68, 68, 0.15)";
-                delBtn.style.borderColor = "rgba(239, 68, 68, 0.35)";
-                delBtn.style.color = "#f87171";
-            });
+                const leftCol = document.createElement("div");
+                Object.assign(leftCol.style, {
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "flex-start",
+                    flex: "1 1 auto",
+                    minWidth: "0",
+                    gap: "clamp(3px, 0.9vw, 5px)",
+                    overflow: "hidden"
+                });
 
-            delBtn.addEventListener("click", (e: MouseEvent) => {
-                e.stopPropagation();
-                removeBookmarkByValue(item.searchValue);
-                renderListView();
-            });
+                const wordLine = document.createElement("div");
+                Object.assign(wordLine.style, {
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    maxWidth: "100%",
+                    minWidth: "0"
+                });
 
-            row.addEventListener("click", () => {
-                closeModal();
-                onSelectWord(item.searchValue);
-            });
+                const wordTextSpan = document.createElement("span");
+                Object.assign(wordTextSpan.style, {
+                    fontSize: "clamp(15px, 4.2vw, 17px)",
+                    fontWeight: "700",
+                    lineHeight: "1.3",
+                    color: "#f8fafc",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis"
+                });
+                wordTextSpan.textContent = item.numStr ? `${item.numStr}. ${item.word}` : item.word;
+                wordLine.appendChild(wordTextSpan);
 
-            row.appendChild(leftCol);
-            row.appendChild(delBtn);
-            listEl.appendChild(row);
+                if (weak) {
+                    const weakBadge = document.createElement("span");
+                    weakBadge.className = "bookmark-weak-badge";
+                    weakBadge.textContent = "苦手";
+                    wordLine.appendChild(weakBadge);
+                }
+
+                const meaningLine = document.createElement("div");
+                Object.assign(meaningLine.style, {
+                    fontSize: "clamp(12px, 3.2vw, 13px)",
+                    lineHeight: "1.35",
+                    color: "#94a3b8",
+                    whiteSpace: "nowrap",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    maxWidth: "100%"
+                });
+                meaningLine.textContent = meaningText;
+
+                if (isRedSheetMode && meaningText) {
+                    const syncMeaningMask = (): void => {
+                        const revealed = revealedRedSheetKeys.has(itemKey);
+                        meaningLine.classList.toggle("bookmark-meaning-red-masked", !revealed);
+                        meaningLine.classList.toggle("bookmark-meaning-red-revealed", revealed);
+                    };
+                    syncMeaningMask();
+
+                    meaningLine.addEventListener("click", (ev: MouseEvent) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        if (revealedRedSheetKeys.has(itemKey)) {
+                            revealedRedSheetKeys.delete(itemKey);
+                        } else {
+                            revealedRedSheetKeys.add(itemKey);
+                        }
+                        syncMeaningMask();
+                    });
+                }
+
+                leftCol.appendChild(wordLine);
+                leftCol.appendChild(meaningLine);
+
+                const delBtn = document.createElement("button");
+                delBtn.type = "button";
+                delBtn.textContent = "削除";
+                Object.assign(delBtn.style, {
+                    padding: "clamp(4px, 1.2vw, 6px) clamp(8px, 2.4vw, 11px)",
+                    fontSize: "clamp(11px, 3vw, 12px)",
+                    fontWeight: "600",
+                    lineHeight: "1.2",
+                    whiteSpace: "nowrap",
+                    backgroundColor: "rgba(239, 68, 68, 0.15)",
+                    color: "#f87171",
+                    border: "1px solid rgba(239, 68, 68, 0.35)",
+                    borderRadius: "6px",
+                    cursor: "pointer",
+                    flexShrink: "0",
+                    transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+                });
+
+                delBtn.addEventListener("mouseenter", () => {
+                    delBtn.style.backgroundColor = "rgba(239, 68, 68, 0.28)";
+                    delBtn.style.borderColor = "rgba(248, 113, 113, 0.65)";
+                    delBtn.style.color = "#fecaca";
+                });
+                delBtn.addEventListener("mouseleave", () => {
+                    delBtn.style.backgroundColor = "rgba(239, 68, 68, 0.15)";
+                    delBtn.style.borderColor = "rgba(239, 68, 68, 0.35)";
+                    delBtn.style.color = "#f87171";
+                });
+
+                delBtn.addEventListener("click", (e: MouseEvent) => {
+                    e.stopPropagation();
+                    removeBookmarkByValue(item.searchValue);
+                    renderListView();
+                });
+
+                row.addEventListener("click", () => {
+                    closeModal();
+                    onSelectWord(item.searchValue);
+                });
+
+                row.appendChild(leftCol);
+                row.appendChild(delBtn);
+                listEl.appendChild(row);
+            });
+        };
+
+        quickSearchInput.addEventListener("input", () => {
+            listSearchQuery = quickSearchInput.value;
+            clearSearchBtn.style.display = listSearchQuery ? "inline-flex" : "none";
+            renderListRows();
         });
 
-        bodyArea.appendChild(listEl);
+        clearSearchBtn.addEventListener("click", (ev: MouseEvent) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            listSearchQuery = "";
+            quickSearchInput.value = "";
+            clearSearchBtn.style.display = "none";
+            renderListRows();
+            quickSearchInput.focus();
+        });
+
+        redSheetBtn.addEventListener("click", (ev: MouseEvent) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            isRedSheetMode = !isRedSheetMode;
+            revealedRedSheetKeys.clear();
+            syncRedSheetBtn();
+            renderListRows();
+        });
+
+        renderListRows();
     };
 
     // デッキ構築
@@ -5411,6 +5918,8 @@ function openBookmarkModal(
                     const c = buildFlashcardData(b.searchValue, b.word, data);
                     if (c) deck.push(c);
                 });
+            } else if (cardSource === "related") {
+                deck = getCurrentRelatedCards(data);
             } else {
                 recent.forEach(r => {
                     const cleanLabel = r.label.replace(/^\d+\.\s*/, "");
@@ -5665,10 +6174,12 @@ function openBookmarkModal(
             return wrapper;
         };
 
-        const sourceDropdown = createCustomDropdown<"bookmarks" | "recent">(
+        const relatedCardsCount = getCurrentRelatedCards(getData()).length;
+        const sourceDropdown = createCustomDropdown<"bookmarks" | "recent" | "related">(
             [
                 { value: "bookmarks", label: `★ 保存した単語 (${bookmarks.length})` },
-                { value: "recent", label: `最近の検索履歴 (${getRecentSearches().length})` }
+                { value: "recent", label: `最近の検索履歴 (${getRecentSearches().length})` },
+                { value: "related", label: `表示中の関連語 (${relatedCardsCount})` }
             ],
             cardSource,
             newVal => {
@@ -5788,8 +6299,12 @@ function openBookmarkModal(
             });
             emptyBox.textContent =
                 cardSource === "bookmarks"
-                    ? "保存された単語がありません。単語をブックマークするか、「最近の検索履歴」に切り替えてください。"
-                    : "最近の検索履歴がありません。";
+                    ? "保存された単語がありません。単語をブックマークするか、別の出題元に切り替えてください。"
+                    : cardSource === "related"
+                        ? currentDockEntry?.word
+                            ? `「${currentDockEntry.word}」には出題できる関連語がありません。`
+                            : "現在表示中の単語がありません。単語ページを開いた状態で選択すると関連語が出題されます。"
+                        : "最近の検索履歴がありません。";
             bodyArea.appendChild(emptyBox);
             return;
         }
@@ -7337,6 +7852,7 @@ function openBookmarkModal(
             const cur = deck[currentCardIndex];
             if (!cur) return;
             cardResults.set(cur.searchValue.toLowerCase(), status);
+            setWeakWordState(cur.searchValue, status === "again", cur.word);
             updateProgressUi();
             if (syncJudgeButtonsUi) syncJudgeButtonsUi();
 
