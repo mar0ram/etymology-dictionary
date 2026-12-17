@@ -558,20 +558,22 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 );
                 pointer-events: none;
             }
-            .liquid-glass-btn:hover {
-                transform: translateY(-2px) scale(1.03);
-                border-color: rgba(255, 255, 255, 0.82);
-                background:
-                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0.12) 48%, rgba(15, 23, 42, 0) 100%),
-                    radial-gradient(92% 58% at 50% 98%, rgba(186, 230, 253, 0.44) 0%, rgba(56, 189, 248, 0.16) 50%, rgba(15, 23, 42, 0) 100%),
-                    rgba(15, 23, 42, 0.44);
-                box-shadow:
-                    0 10px 20px rgba(15, 23, 42, 0.34),
-                    0 0 0 1px rgba(15, 23, 42, 0.36),
-                    inset 0 2px 3px rgba(255, 255, 255, 0.96),
-                    inset 0 -3px 6px rgba(125, 211, 252, 0.52),
-                    inset 2px 0 4px rgba(255, 255, 255, 0.32),
-                    inset -2px 0 4px rgba(255, 255, 255, 0.28);
+            @media (hover: hover) and (pointer: fine) {
+                .liquid-glass-btn:hover {
+                    transform: translateY(-2px) scale(1.03);
+                    border-color: rgba(255, 255, 255, 0.82);
+                    background:
+                        radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0.12) 48%, rgba(15, 23, 42, 0) 100%),
+                        radial-gradient(92% 58% at 50% 98%, rgba(186, 230, 253, 0.44) 0%, rgba(56, 189, 248, 0.16) 50%, rgba(15, 23, 42, 0) 100%),
+                        rgba(15, 23, 42, 0.44);
+                    box-shadow:
+                        0 10px 20px rgba(15, 23, 42, 0.34),
+                        0 0 0 1px rgba(15, 23, 42, 0.36),
+                        inset 0 2px 3px rgba(255, 255, 255, 0.96),
+                        inset 0 -3px 6px rgba(125, 211, 252, 0.52),
+                        inset 2px 0 4px rgba(255, 255, 255, 0.32),
+                        inset -2px 0 4px rgba(255, 255, 255, 0.28);
+                }
             }
             .liquid-glass-btn:active {
                 transform: scale(0.93);
