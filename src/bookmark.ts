@@ -3300,8 +3300,7 @@ export function initBookmarkSystem(
         if (isLiquidSearchOpen && closeLiquidSearchImmediate) {
             closeLiquidSearchImmediate();
         }
-        playModalButtonWarpBurst(bookmarkDockBtn);
-        openBookmarkModal(getData, getRecentSearches, onSelectWord, "list", bookmarkDockBtn);
+        openBookmarkModal(getData, getRecentSearches, onSelectWord, "list");
     });
 
     testDockBtn.addEventListener("click", (e: MouseEvent) => {
@@ -3950,6 +3949,9 @@ function openBookmarkModal(
             }
             #bookmark-review-modal.is-warp-entering::before {
                 animation: bookmarkModalBackdropFadeIn 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            }
+            #bookmark-review-modal.is-cascade-entering::before {
+                animation: bookmarkModalBackdropFadeIn 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards;
             }
             @keyframes bookmarkModalBackdropFadeIn {
                 0% {
@@ -6344,6 +6346,10 @@ function openBookmarkModal(
         renderListView();
     });
     cardTabBtn.addEventListener("click", () => {
+        if (cancelModalWarp) {
+            cancelModalWarp();
+            cancelModalWarp = null;
+        }
         if (cancelSwipeHint) {
             cancelSwipeHint(false);
             cancelSwipeHint = null;
@@ -6361,8 +6367,127 @@ function openBookmarkModal(
         renderListView();
     }
 
+    // 単語帳（「★ 保存一覧」）を開いた場合：スローのエレガント・カスケード（シート浮上＆カード連鎖表示）
+    if (initialTab === "list" && typeof panelWrap.animate === "function") {
+        overlay.classList.add("is-cascade-entering");
+
+        const cascadeAnims: Animation[] = [];
+        let glowTimer: ReturnType<typeof setTimeout> | null = null;
+
+        const panelAnim = panelWrap.animate(
+            [
+                {
+                    transform: "translate3d(0, 48px, 0) scale(0.955)",
+                    opacity: 0,
+                    filter: "blur(4px)"
+                },
+                {
+                    transform: "translate3d(0, -2px, 0) scale(1.004)",
+                    opacity: 1,
+                    filter: "blur(0px)",
+                    offset: 0.72
+                },
+                {
+                    transform: "translate3d(0, 0, 0) scale(1)",
+                    opacity: 1,
+                    filter: "blur(0px)"
+                }
+            ],
+            {
+                duration: 920,
+                easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                fill: "backwards"
+            }
+        );
+        cascadeAnims.push(panelAnim);
+
+        const cascadeTargets: HTMLElement[] = [];
+        const bodyChildren = Array.from(bodyArea.children) as HTMLElement[];
+
+        if (bookmarks.length === 0) {
+            bodyChildren.forEach(el => cascadeTargets.push(el));
+        } else if (bodyChildren.length > 0) {
+            const listContainer = bodyChildren[bodyChildren.length - 1];
+            bodyChildren.slice(0, -1).forEach(el => {
+                if (el.style.display !== "none") {
+                    cascadeTargets.push(el);
+                }
+            });
+            const rowEls = (Array.from(listContainer.children) as HTMLElement[]).slice(0, 12);
+            rowEls.forEach(row => cascadeTargets.push(row));
+        }
+
+        let lastCascadeAnim: Animation = panelAnim;
+        cascadeTargets.forEach((el, idx) => {
+            const itemAnim = el.animate(
+                [
+                    {
+                        transform: "translate3d(0, 22px, 0) scale(0.975)",
+                        opacity: 0
+                    },
+                    {
+                        transform: "translate3d(0, 0, 0) scale(1)",
+                        opacity: 1
+                    }
+                ],
+                {
+                    duration: 680,
+                    delay: 160 + idx * 85,
+                    easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                    fill: "backwards"
+                }
+            );
+            cascadeAnims.push(itemAnim);
+            lastCascadeAnim = itemAnim;
+        });
+
+        const cleanupCascadeStyles = (): void => {
+            if (glowTimer) {
+                clearTimeout(glowTimer);
+                glowTimer = null;
+            }
+            cascadeAnims.forEach(a => a.cancel());
+            overlay.classList.remove("is-cascade-entering");
+            if (panel.isConnected) {
+                panel.style.transition = "";
+                panel.style.borderColor = "#334155";
+                panel.style.boxShadow = "0 20px 40px rgba(0, 0, 0, 0.6)";
+            }
+        };
+
+        cancelModalWarp = cleanupCascadeStyles;
+
+        panelAnim.onfinish = () => {
+            overlay.classList.remove("is-cascade-entering");
+            if (!panel.isConnected) return;
+            panel.style.transition = "box-shadow 0.52s ease, border-color 0.52s ease";
+            panel.style.borderColor = "rgba(56, 189, 248, 0.72)";
+            panel.style.boxShadow =
+                "0 0 0 1px rgba(56, 189, 248, 0.32), 0 0 24px rgba(56, 189, 248, 0.22), 0 20px 40px rgba(0, 0, 0, 0.6)";
+            void panel.offsetWidth;
+            glowTimer = setTimeout(() => {
+                glowTimer = null;
+                if (!panel.isConnected) return;
+                panel.style.borderColor = "#334155";
+                panel.style.boxShadow = "0 20px 40px rgba(0, 0, 0, 0.6)";
+                glowTimer = setTimeout(() => {
+                    glowTimer = null;
+                    if (panel.isConnected) {
+                        panel.style.transition = "";
+                    }
+                }, 540);
+            }, 60);
+        };
+
+        lastCascadeAnim.onfinish = () => {
+            if (cancelModalWarp === cleanupCascadeStyles) {
+                cancelModalWarp = null;
+            }
+        };
+    }
+
     // テストボタン等から開いた場合：ボタンから飛び出した3Dカードがそのまま裏返ってテストブロックへ広がる
-    if (originEl && typeof panelWrap.animate === "function") {
+    if (initialTab === "card" && originEl && typeof panelWrap.animate === "function") {
         const originRect = originEl.getBoundingClientRect();
         const wrapRect = panelWrap.getBoundingClientRect();
 
