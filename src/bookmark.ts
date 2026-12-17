@@ -4518,6 +4518,8 @@ function openBookmarkModal(
             }, 2000);
         });
 
+        const isAutoClearBrowser = isAutoClearingStorageBrowser();
+
         const headerActions = document.createElement("div");
         Object.assign(headerActions.style, {
             display: "inline-flex",
@@ -4525,6 +4527,32 @@ function openBookmarkModal(
             gap: "6px",
             flexShrink: "0"
         });
+
+        let noticeHelpBtn: HTMLButtonElement | null = null;
+        if (isAutoClearBrowser) {
+            noticeHelpBtn = document.createElement("button");
+            noticeHelpBtn.type = "button";
+            noticeHelpBtn.title = "単語帳の自動消去と復元方法の説明を表示";
+            noticeHelpBtn.setAttribute("aria-label", "単語帳の自動消去と復元方法の説明を表示");
+            noticeHelpBtn.textContent = "?";
+            Object.assign(noticeHelpBtn.style, {
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "clamp(22px, 6vw, 26px)",
+                height: "clamp(22px, 6vw, 26px)",
+                padding: "0",
+                fontSize: "clamp(11px, 3vw, 12.5px)",
+                fontWeight: "800",
+                lineHeight: "1",
+                borderRadius: "999px",
+                cursor: "pointer",
+                flexShrink: "0",
+                transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+            });
+            headerActions.appendChild(noticeHelpBtn);
+        }
+
         headerActions.appendChild(copyUrlBtn);
         headerActions.appendChild(clearAllBtn);
 
@@ -4532,8 +4560,8 @@ function openBookmarkModal(
         listHeader.appendChild(headerActions);
         bodyArea.appendChild(listHeader);
 
-        // 自動消去対象ブラウザかつ1件以上保存時のみ、一覧トップにコンパクトな保護案内を表示
-        if (isAutoClearingStorageBrowser() && !isStorageNoticeDismissed) {
+        // 自動消去対象ブラウザかつ1件以上保存時のみ、一覧トップに保護案内を配置（「？」ボタンで再表示可能）
+        if (isAutoClearBrowser) {
             const noticeBox = document.createElement("div");
             Object.assign(noticeBox.style, {
                 marginBottom: "clamp(10px, 2.6vw, 12px)",
@@ -4583,45 +4611,6 @@ function openBookmarkModal(
             noticeTitleWrap.appendChild(noticeIcon);
             noticeTitleWrap.appendChild(noticeTitleText);
 
-            const noticeCtrlWrap = document.createElement("div");
-            Object.assign(noticeCtrlWrap.style, {
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "4px",
-                flexShrink: "0"
-            });
-
-            const detailToggleBtn = document.createElement("button");
-            detailToggleBtn.type = "button";
-            Object.assign(detailToggleBtn.style, {
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "3px",
-                padding: "2px 7px",
-                borderRadius: "999px",
-                border: "1px solid rgba(251, 191, 36, 0.38)",
-                backgroundColor: "rgba(245, 158, 11, 0.14)",
-                color: "#fde68a",
-                fontSize: "10.5px",
-                fontWeight: "700",
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-                lineHeight: "1.4"
-            });
-
-            const detailToggleText = document.createElement("span");
-            detailToggleText.textContent = "詳しく";
-
-            const detailToggleArrow = document.createElement("i");
-            detailToggleArrow.className = "fa-solid fa-chevron-down";
-            Object.assign(detailToggleArrow.style, {
-                fontSize: "9px",
-                transition: "transform 0.2s ease"
-            });
-
-            detailToggleBtn.appendChild(detailToggleText);
-            detailToggleBtn.appendChild(detailToggleArrow);
-
             const dismissBtn = document.createElement("button");
             dismissBtn.type = "button";
             dismissBtn.setAttribute("aria-label", "案内を閉じる");
@@ -4639,59 +4628,66 @@ function openBookmarkModal(
                 color: "#94a3b8",
                 fontSize: "15px",
                 lineHeight: "1",
-                cursor: "pointer"
+                cursor: "pointer",
+                flexShrink: "0"
             });
 
-            noticeCtrlWrap.appendChild(detailToggleBtn);
-            noticeCtrlWrap.appendChild(dismissBtn);
             noticeTopRow.appendChild(noticeTitleWrap);
-            noticeTopRow.appendChild(noticeCtrlWrap);
+            noticeTopRow.appendChild(dismissBtn);
 
             const noticeSummary = document.createElement("div");
             Object.assign(noticeSummary.style, {
                 fontSize: "clamp(11px, 2.9vw, 12px)",
-                lineHeight: "1.5",
+                lineHeight: "1.55",
                 color: "#e2e8f0"
             });
             noticeSummary.innerHTML =
-                `上の<span style="color: #7dd3fc; font-weight: 700;">「引き継ぎURL」</span>をメモ帳などに保存し、そのURLを開くと単語帳を復元できます。`;
+                `ブラウザの仕様により、7日間以上サイトを利用しないと保存データが自動削除される場合があります。上の<span style="color: #7dd3fc; font-weight: 700;">「引き継ぎURL」</span>をメモ帳などに保存し、そのURLを開くと単語帳を復元できます。`;
 
-            const noticeDetail = document.createElement("div");
-            Object.assign(noticeDetail.style, {
-                display: "none",
-                marginTop: "3px",
-                paddingTop: "6px",
-                borderTop: "1px solid rgba(251, 191, 36, 0.22)",
-                fontSize: "clamp(11px, 2.8vw, 11.5px)",
-                lineHeight: "1.55",
-                color: "#cbd5e1"
-            });
-            noticeDetail.innerHTML = `
-                <div>・SafariやiPhone/iPadのブラウザ仕様により、7日間以上サイトを利用しないと保存データが自動削除される場合があります。</div>
-                <div style="margin-top: 3px;">・<span style="color: #fde68a; font-weight: 700;">「ホーム画面に追加」</span>（MacはDockに追加）から開いて使うと、自動消去の対象外になり消えにくくなります。</div>
-            `;
+            const syncNoticeVisibility = (): void => {
+                const visible = !isStorageNoticeDismissed;
+                noticeBox.style.display = visible ? "flex" : "none";
+                if (noticeHelpBtn) {
+                    noticeHelpBtn.setAttribute("aria-expanded", String(visible));
+                    noticeHelpBtn.style.backgroundColor = visible
+                        ? "rgba(245, 158, 11, 0.22)"
+                        : "rgba(30, 41, 59, 0.9)";
+                    noticeHelpBtn.style.border = visible
+                        ? "1px solid rgba(251, 191, 36, 0.65)"
+                        : "1px solid #475569";
+                    noticeHelpBtn.style.color = visible ? "#fde68a" : "#cbd5e1";
+                }
+            };
 
-            let isDetailOpen = false;
-            detailToggleBtn.addEventListener("click", (ev: MouseEvent) => {
-                ev.preventDefault();
-                ev.stopPropagation();
-                isDetailOpen = !isDetailOpen;
-                noticeDetail.style.display = isDetailOpen ? "block" : "none";
-                detailToggleText.textContent = isDetailOpen ? "閉じる" : "詳しく";
-                detailToggleArrow.style.transform = isDetailOpen ? "rotate(180deg)" : "rotate(0deg)";
-            });
+            if (noticeHelpBtn) {
+                noticeHelpBtn.addEventListener("mouseenter", () => {
+                    if (!noticeHelpBtn) return;
+                    noticeHelpBtn.style.backgroundColor = "rgba(245, 158, 11, 0.30)";
+                    noticeHelpBtn.style.border = "1px solid rgba(251, 191, 36, 0.85)";
+                    noticeHelpBtn.style.color = "#fef3c7";
+                });
+                noticeHelpBtn.addEventListener("mouseleave", () => {
+                    syncNoticeVisibility();
+                });
+                noticeHelpBtn.addEventListener("click", (ev: MouseEvent) => {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                    isStorageNoticeDismissed = !isStorageNoticeDismissed;
+                    syncNoticeVisibility();
+                });
+            }
 
             dismissBtn.addEventListener("click", (ev: MouseEvent) => {
                 ev.preventDefault();
                 ev.stopPropagation();
                 isStorageNoticeDismissed = true;
-                noticeBox.remove();
+                syncNoticeVisibility();
             });
 
             noticeBox.appendChild(noticeTopRow);
             noticeBox.appendChild(noticeSummary);
-            noticeBox.appendChild(noticeDetail);
             bodyArea.appendChild(noticeBox);
+            syncNoticeVisibility();
         }
 
         const data = getData();
