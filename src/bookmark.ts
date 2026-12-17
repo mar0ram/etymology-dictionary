@@ -92,6 +92,7 @@ let expandLiquidDockImmediate: (() => void) | null = null;
 let isStarFireworkAnimating = false;
 let cleanupStarFirework: (() => void) | null = null;
 let cleanupSearchSpark: (() => void) | null = null;
+let cleanupTestWarp: (() => void) | null = null;
 let unsubscribeAudioPlayback: (() => void) | null = null;
 
 function updateDockStarState(): void {
@@ -147,6 +148,9 @@ export function setBottomDockContext(
     }
     if (cleanupSearchSpark) {
         cleanupSearchSpark();
+    }
+    if (cleanupTestWarp) {
+        cleanupTestWarp();
     }
     if (dockPronBtn) {
         dockPronBtn.classList.remove("is-playing-audio");
@@ -1093,6 +1097,79 @@ export function initBookmarkSystem(
                 border-radius: 9999px;
                 border: 1.5px solid rgba(125, 211, 252, 0.95);
                 box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+                pointer-events: none;
+                will-change: transform, opacity;
+            }
+            /* テストボタン（3Dカード・ワープ展開） */
+            .liquid-glass-btn.is-test-warping {
+                border-color: rgba(56, 189, 248, 0.9);
+                background:
+                    radial-gradient(100% 120% at 50% 0%, rgba(56, 189, 248, 0.44) 0%, rgba(15, 23, 42, 0.22) 65%, rgba(0, 180, 204, 0.34) 100%),
+                    rgba(15, 23, 42, 0.30);
+                box-shadow:
+                    0 6px 18px rgba(0, 180, 204, 0.38),
+                    0 0 0 1px rgba(125, 211, 252, 0.45),
+                    inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
+                    inset 0 -1.5px 3px rgba(56, 189, 248, 0.55);
+                animation: liquidTestBtnWarp 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .liquid-glass-btn.is-test-warping i {
+                color: #e0f2fe;
+                animation: liquidTestIconWarp 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            .liquid-glass-btn.is-test-warping .liquid-btn-label {
+                color: #bae6fd;
+                text-shadow:
+                    0 0 2px rgba(15, 23, 42, 0.98),
+                    0 0 8px rgba(56, 189, 248, 0.85);
+            }
+            @keyframes liquidTestBtnWarp {
+                0% {
+                    transform: scale(0.90, 1.07);
+                }
+                40% {
+                    transform: scale(1.07, 0.94);
+                }
+                72% {
+                    transform: scale(0.98, 1.02);
+                }
+                100% {
+                    transform: scale(1, 1);
+                }
+            }
+            @keyframes liquidTestIconWarp {
+                0% {
+                    transform: scale(0.76) translateY(1px);
+                    filter: drop-shadow(0 0 12px rgba(125, 211, 252, 1));
+                }
+                42% {
+                    transform: scale(1.26) translateY(-3px);
+                    filter: drop-shadow(0 0 16px rgba(56, 189, 248, 1));
+                }
+                100% {
+                    transform: scale(1) translateY(0);
+                    filter: drop-shadow(0 0 8px rgba(56, 189, 248, 0.85));
+                }
+            }
+            .liquid-test-ring {
+                position: fixed;
+                left: 0;
+                top: 0;
+                z-index: 10000;
+                width: 22px;
+                height: 22px;
+                border-radius: 9999px;
+                border: 1.5px solid rgba(125, 211, 252, 0.95);
+                box-shadow: 0 0 12px rgba(56, 189, 248, 0.85);
+                pointer-events: none;
+                will-change: transform, opacity;
+            }
+            .liquid-test-spark {
+                position: fixed;
+                left: 0;
+                top: 0;
+                z-index: 10000;
+                border-radius: 9999px;
                 pointer-events: none;
                 will-change: transform, opacity;
             }
@@ -2516,13 +2593,127 @@ export function initBookmarkSystem(
 
     // 3. 本アイコン + テスト
     const testDockBtn = createDockButton("fa-solid fa-book", "テスト");
+    let testWarpNodes: HTMLElement[] = [];
+    let testWarpTimers: ReturnType<typeof setTimeout>[] = [];
+    let testWarpAnims: Animation[] = [];
+
+    cleanupTestWarp = (): void => {
+        testWarpTimers.forEach(t => clearTimeout(t));
+        testWarpTimers = [];
+        testWarpAnims.forEach(a => a.cancel());
+        testWarpAnims = [];
+        testWarpNodes.forEach(n => n.remove());
+        testWarpNodes = [];
+        testDockBtn.classList.remove("is-test-warping");
+    };
+
+    const playTestButtonWarpBurst = (): void => {
+        if (cleanupTestWarp) {
+            cleanupTestWarp();
+        }
+
+        void testDockBtn.offsetWidth;
+        testDockBtn.classList.add("is-test-warping");
+        const removeClassTimer = setTimeout(() => {
+            testDockBtn.classList.remove("is-test-warping");
+        }, 560);
+        testWarpTimers.push(removeClassTimer);
+
+        if (typeof testDockBtn.animate !== "function") return;
+
+        const iconEl = testDockBtn.querySelector<HTMLElement>("i");
+        const originRect = (iconEl || testDockBtn).getBoundingClientRect();
+        const centerX = originRect.left + originRect.width / 2;
+        const centerY = originRect.top + originRect.height / 2;
+
+        const ringEl = document.createElement("span");
+        ringEl.className = "liquid-test-ring";
+        ringEl.style.left = `${centerX}px`;
+        ringEl.style.top = `${centerY}px`;
+        document.body.appendChild(ringEl);
+        testWarpNodes.push(ringEl);
+
+        const ringAnim = ringEl.animate(
+            [
+                { transform: "translate3d(-50%, -50%, 0) scale(0.45)", opacity: 0.95 },
+                { transform: "translate3d(-50%, -50%, 0) scale(2.8)", opacity: 0 }
+            ],
+            {
+                duration: 460,
+                easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                fill: "forwards"
+            }
+        );
+        testWarpAnims.push(ringAnim);
+
+        const sparkColors = ["#ffffff", "#e0f2fe", "#7dd3fc", "#38bdf8", "#00b4cc"];
+        const sparkCount = 10;
+        const toCenterX = window.innerWidth / 2 - centerX;
+        const toCenterY = window.innerHeight / 2 - centerY;
+        const baseAngle = Math.atan2(toCenterY, toCenterX);
+
+        for (let i = 0; i < sparkCount; i++) {
+            const spread = ((i / (sparkCount - 1)) - 0.5) * 1.45;
+            const angle = baseAngle + spread;
+            const dist = 34 + (i % 3) * 18;
+            const dx = Math.cos(angle) * dist;
+            const dy = Math.sin(angle) * dist;
+            const size = i % 3 === 0 ? 4.5 : i % 2 === 0 ? 3.5 : 2.5;
+            const color = sparkColors[i % sparkColors.length];
+
+            const spark = document.createElement("span");
+            spark.className = "liquid-test-spark";
+            spark.style.left = `${centerX}px`;
+            spark.style.top = `${centerY}px`;
+            spark.style.width = `${size}px`;
+            spark.style.height = `${size}px`;
+            spark.style.backgroundColor = color;
+            spark.style.boxShadow = `0 0 8px ${color}`;
+            document.body.appendChild(spark);
+            testWarpNodes.push(spark);
+
+            const sparkAnim = spark.animate(
+                [
+                    {
+                        transform: "translate3d(-50%, -50%, 0) scale(0.4)",
+                        opacity: 1
+                    },
+                    {
+                        transform: `translate3d(calc(-50% + ${dx * 0.72}px), calc(-50% + ${dy * 0.72}px), 0) scale(1.1)`,
+                        opacity: 0.92,
+                        offset: 0.45
+                    },
+                    {
+                        transform: `translate3d(calc(-50% + ${dx}px), calc(-50% + ${dy}px), 0) scale(0.15)`,
+                        opacity: 0
+                    }
+                ],
+                {
+                    duration: 420 + (i % 3) * 65,
+                    easing: "cubic-bezier(0.16, 1, 0.3, 1)",
+                    fill: "forwards"
+                }
+            );
+            testWarpAnims.push(sparkAnim);
+        }
+
+        const cleanupTimer = setTimeout(() => {
+            testWarpAnims.forEach(a => a.cancel());
+            testWarpAnims = [];
+            testWarpNodes.forEach(n => n.remove());
+            testWarpNodes = [];
+        }, 640);
+        testWarpTimers.push(cleanupTimer);
+    };
+
     testDockBtn.addEventListener("click", (e: MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
         if (isLiquidSearchOpen && closeLiquidSearchImmediate) {
             closeLiquidSearchImmediate();
         }
-        openBookmarkModal(getData, getRecentSearches, onSelectWord, "card");
+        playTestButtonWarpBurst();
+        openBookmarkModal(getData, getRecentSearches, onSelectWord, "card", testDockBtn);
     });
 
     // 4. メガホンアイコン + 発音
@@ -2748,6 +2939,9 @@ export function initBookmarkSystem(
         }
         if (cleanupSearchSpark) {
             cleanupSearchSpark();
+        }
+        if (cleanupTestWarp) {
+            cleanupTestWarp();
         }
         cancelDockAnimations();
 
@@ -3084,7 +3278,8 @@ function openBookmarkModal(
     getData: () => DictionaryData,
     getRecentSearches: () => RecentSearchItem[],
     onSelectWord: (searchValue: string) => void,
-    initialTab: "list" | "card" = "list"
+    initialTab: "list" | "card" = "list",
+    originEl: HTMLElement | null = null
 ): void {
     const existing = document.getElementById("bookmark-review-modal") as
         | (HTMLElement & { __closeModal?: () => void })
@@ -3130,6 +3325,73 @@ function openBookmarkModal(
                 -webkit-backdrop-filter: blur(6px);
                 pointer-events: none;
                 z-index: -1;
+            }
+            #bookmark-review-modal.is-warp-entering::before {
+                animation: bookmarkModalBackdropFadeIn 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            }
+            @keyframes bookmarkModalBackdropFadeIn {
+                0% {
+                    opacity: 0;
+                }
+                100% {
+                    opacity: 1;
+                }
+            }
+            .bookmark-warp-card-face {
+                position: absolute;
+                inset: 0;
+                border-radius: 14px;
+                background:
+                    radial-gradient(120% 90% at 50% 0%, rgba(56, 189, 248, 0.34) 0%, rgba(15, 23, 42, 0.94) 68%),
+                    linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+                border: 2px solid rgba(56, 189, 248, 0.92);
+                box-shadow:
+                    0 0 28px rgba(56, 189, 248, 0.45),
+                    0 20px 44px rgba(0, 0, 0, 0.62),
+                    inset 0 1.5px 2px rgba(255, 255, 255, 0.55);
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 14px;
+                pointer-events: none;
+                box-sizing: border-box;
+                overflow: hidden;
+            }
+            .bookmark-warp-card-face::before {
+                content: "";
+                position: absolute;
+                inset: 14px;
+                border-radius: 10px;
+                border: 1px solid rgba(125, 211, 252, 0.36);
+                pointer-events: none;
+            }
+            .bookmark-warp-card-face::after {
+                content: "";
+                position: absolute;
+                inset: 0;
+                background: linear-gradient(
+                    125deg,
+                    rgba(255, 255, 255, 0.24) 0%,
+                    rgba(255, 255, 255, 0.04) 36%,
+                    rgba(255, 255, 255, 0) 62%
+                );
+                pointer-events: none;
+            }
+            .bookmark-warp-card-face i {
+                font-size: clamp(54px, 14vw, 82px);
+                color: #7dd3fc;
+                filter: drop-shadow(0 0 18px rgba(56, 189, 248, 0.85));
+            }
+            .bookmark-warp-trail {
+                position: absolute;
+                border-radius: 14px;
+                background: linear-gradient(145deg, rgba(56, 189, 248, 0.26) 0%, rgba(15, 23, 42, 0.48) 100%);
+                border: 1.5px solid rgba(125, 211, 252, 0.65);
+                box-shadow: 0 0 22px rgba(56, 189, 248, 0.32);
+                pointer-events: none;
+                box-sizing: border-box;
+                will-change: transform, opacity;
             }
             .bookmark-modal-body-scroll {
                 scrollbar-width: thin;
@@ -3215,12 +3477,23 @@ function openBookmarkModal(
         { passive: false }
     );
 
-    const panel = document.createElement("div");
-    Object.assign(panel.style, {
+    const panelWrap = document.createElement("div");
+    Object.assign(panelWrap.style, {
+        position: "relative",
         width: "100%",
         maxWidth: "680px",
         maxHeight: "calc(100% - 32px)",
         margin: "auto",
+        display: "flex",
+        flexDirection: "column"
+    });
+
+    const panel = document.createElement("div");
+    Object.assign(panel.style, {
+        width: "100%",
+        maxHeight: "100%",
+        minHeight: "0",
+        flex: "0 1 auto",
         backgroundColor: "#0f172a",
         border: "1px solid #334155",
         borderRadius: "14px",
@@ -3336,7 +3609,8 @@ function openBookmarkModal(
         flex: "1 1 auto"
     });
     panel.appendChild(bodyArea);
-    overlay.appendChild(panel);
+    panelWrap.appendChild(panel);
+    overlay.appendChild(panelWrap);
     document.body.appendChild(overlay);
 
     // フラッシュカード用の状態
@@ -3348,8 +3622,13 @@ function openBookmarkModal(
     let isCardFlipped = false;
     let toggleCardFlip: (() => void) | null = null;
     let navigateCard: ((dir: "prev" | "next") => void) | null = null;
+    let cancelModalWarp: (() => void) | null = null;
 
     const closeModal = (): void => {
+        if (cancelModalWarp) {
+            cancelModalWarp();
+            cancelModalWarp = null;
+        }
         window.removeEventListener("keydown", handleModalKeydown);
         window.removeEventListener("resize", syncOverlayToViewport);
         if (window.visualViewport) {
@@ -4805,5 +5084,160 @@ function openBookmarkModal(
         renderCardView();
     } else {
         renderListView();
+    }
+
+    // テストボタン等から開いた場合：ボタンから飛び出した3Dカードがそのまま裏返ってテストブロックへ広がる
+    if (originEl && typeof panelWrap.animate === "function") {
+        const originRect = originEl.getBoundingClientRect();
+        const wrapRect = panelWrap.getBoundingClientRect();
+
+        if (wrapRect.width > 0 && wrapRect.height > 0 && originRect.width > 0 && originRect.height > 0) {
+            const startCx = originRect.left + originRect.width / 2;
+            const startCy = originRect.top + originRect.height / 2;
+            const endCx = wrapRect.left + wrapRect.width / 2;
+            const endCy = wrapRect.top + wrapRect.height / 2;
+            const dx = startCx - endCx;
+            const dy = startCy - endCy;
+            const minDim = Math.max(1, Math.min(wrapRect.width, wrapRect.height));
+            const startScale = Math.max(0.07, Math.min(0.12, 44 / minDim));
+            const dirSign = startCx > endCx ? 1 : -1;
+
+            overlay.classList.add("is-warp-entering");
+            overlay.style.perspective = "1400px";
+            overlay.style.setProperty("-webkit-perspective", "1400px");
+
+            panelWrap.style.transformStyle = "preserve-3d";
+            panelWrap.style.setProperty("-webkit-transform-style", "preserve-3d");
+            panelWrap.style.willChange = "transform, opacity";
+
+            panel.style.transform = "rotateY(0deg) translateZ(1px)";
+            panel.style.setProperty("-webkit-transform", "rotateY(0deg) translateZ(1px)");
+            panel.style.backfaceVisibility = "hidden";
+            panel.style.setProperty("-webkit-backface-visibility", "hidden");
+
+            const warpCardFace = document.createElement("div");
+            warpCardFace.className = "bookmark-warp-card-face";
+            warpCardFace.style.transform = "rotateY(180deg) translateZ(1px)";
+            warpCardFace.style.setProperty("-webkit-transform", "rotateY(180deg) translateZ(1px)");
+            warpCardFace.style.backfaceVisibility = "hidden";
+            warpCardFace.style.setProperty("-webkit-backface-visibility", "hidden");
+
+            const warpIcon = document.createElement("i");
+            warpIcon.className = "fa-solid fa-book";
+            warpCardFace.appendChild(warpIcon);
+            panelWrap.appendChild(warpCardFace);
+
+            // 飛行軌跡にうっすら残るカード残像
+            const trailEl = document.createElement("div");
+            trailEl.className = "bookmark-warp-trail";
+            Object.assign(trailEl.style, {
+                left: `${wrapRect.left - overlay.getBoundingClientRect().left}px`,
+                top: `${wrapRect.top - overlay.getBoundingClientRect().top}px`,
+                width: `${wrapRect.width}px`,
+                height: `${wrapRect.height}px`
+            });
+            overlay.insertBefore(trailEl, panelWrap);
+
+            const WARP_DURATION = 620;
+            const steps = 24;
+            const warpKeyframes: Keyframe[] = [];
+            const trailKeyframes: Keyframe[] = [];
+
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps;
+                const pPos = 1 - Math.pow(1 - t, 3.2);
+                const pRot = 0.5 * (1 - Math.cos(Math.PI * Math.pow(t, 0.82)));
+                const arcLift = Math.sin(Math.PI * t) * 26;
+                const zPop = Math.sin(Math.PI * t) * 70;
+                const overshoot = t > 0.65 ? Math.sin(((t - 0.65) / 0.35) * Math.PI) * 0.018 : 0;
+
+                const curX = dx * (1 - pPos);
+                const curY = dy * (1 - pPos) - arcLift;
+                const curScale = startScale + (1 - startScale) * pPos + overshoot;
+                const rotY = 180 * (1 - pRot);
+                const rotX = 16 * Math.sin(Math.PI * t);
+                const rotZ = 14 * dirSign * (1 - pRot);
+                const opacity = t < 0.08 ? 0.35 + (t / 0.08) * 0.65 : 1;
+
+                warpKeyframes.push({
+                    transform: `translate3d(${curX.toFixed(2)}px, ${curY.toFixed(2)}px, ${zPop.toFixed(2)}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${curScale.toFixed(4)})`,
+                    opacity
+                });
+
+                const trailOpacity = t < 0.15 ? (t / 0.15) * 0.5 : Math.max(0, 0.5 * (1 - (t - 0.15) / 0.55));
+                trailKeyframes.push({
+                    transform: `translate3d(${curX.toFixed(2)}px, ${curY.toFixed(2)}px, ${(zPop - 24).toFixed(2)}px) rotateY(${rotY.toFixed(2)}deg) rotateX(${rotX.toFixed(2)}deg) rotateZ(${rotZ.toFixed(2)}deg) scale(${(curScale * 0.94).toFixed(4)})`,
+                    opacity: trailOpacity
+                });
+            }
+
+            const warpAnim = panelWrap.animate(warpKeyframes, {
+                duration: WARP_DURATION,
+                easing: "linear",
+                fill: "forwards"
+            });
+
+            const trailAnim = trailEl.animate(trailKeyframes, {
+                duration: WARP_DURATION * 0.72,
+                delay: 35,
+                easing: "linear",
+                fill: "forwards"
+            });
+
+            let glowTimer: ReturnType<typeof setTimeout> | null = null;
+
+            const cleanupWarpStyles = (withGlow: boolean): void => {
+                if (glowTimer) {
+                    clearTimeout(glowTimer);
+                    glowTimer = null;
+                }
+                warpAnim.cancel();
+                trailAnim.cancel();
+                warpCardFace.remove();
+                trailEl.remove();
+
+                overlay.classList.remove("is-warp-entering");
+                overlay.style.perspective = "";
+                overlay.style.removeProperty("-webkit-perspective");
+
+                panelWrap.style.transformStyle = "";
+                panelWrap.style.removeProperty("-webkit-transform-style");
+                panelWrap.style.willChange = "";
+
+                panel.style.transform = "";
+                panel.style.removeProperty("-webkit-transform");
+                panel.style.backfaceVisibility = "";
+                panel.style.removeProperty("-webkit-backface-visibility");
+
+                if (withGlow && panel.isConnected) {
+                    panel.style.transition = "box-shadow 0.36s ease, border-color 0.36s ease";
+                    panel.style.borderColor = "#38bdf8";
+                    panel.style.boxShadow =
+                        "0 0 0 1px rgba(56, 189, 248, 0.55), 0 0 28px rgba(56, 189, 248, 0.32), 0 20px 40px rgba(0, 0, 0, 0.6)";
+                    void panel.offsetWidth;
+                    glowTimer = setTimeout(() => {
+                        glowTimer = null;
+                        if (!panel.isConnected) return;
+                        panel.style.borderColor = "#334155";
+                        panel.style.boxShadow = "0 20px 40px rgba(0, 0, 0, 0.6)";
+                        glowTimer = setTimeout(() => {
+                            glowTimer = null;
+                            if (panel.isConnected) {
+                                panel.style.transition = "";
+                            }
+                        }, 380);
+                    }, 40);
+                }
+            };
+
+            cancelModalWarp = () => {
+                cleanupWarpStyles(false);
+            };
+
+            warpAnim.onfinish = () => {
+                cancelModalWarp = null;
+                cleanupWarpStyles(true);
+            };
+        }
     }
 }
