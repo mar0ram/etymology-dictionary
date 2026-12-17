@@ -249,15 +249,19 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
         <span style="display:inline-flex;align-items:center;gap:4px;">
             <span style="width:8px;height:8px;border-radius:50%;background:#475569;display:inline-block;"></span>解説へ移動
         </span>
-    `;let D=document.createElement(`button`);D.type=`button`,D.textContent=`位置リセット`,Object.assign(D.style,{pointerEvents:`auto`,backgroundColor:`rgba(30, 41, 59, 0.85)`,color:`#cbd5e1`,border:`1px solid #334155`,borderRadius:`5px`,padding:`2px 8px`,fontSize:`11px`,cursor:`pointer`}),T.appendChild(E),T.appendChild(D),w.appendChild(T);let O=-h/2-4,k=h/2+4,ee=-g/2-4,te=g/2+4;p.forEach(e=>{O=Math.min(O,e.x-e.width/2-4),k=Math.max(k,e.x+e.width/2+4),ee=Math.min(ee,e.y-e.height/2-4),te=Math.max(te,e.y+e.height/2+4)});let ne=Math.max(1,k-O),re=Math.max(1,te-ee),A=(O+k)/2,j=(ee+te)/2,M=`http://www.w3.org/2000/svg`,N=document.createElementNS(M,`svg`);N.setAttribute(`width`,`100%`),N.setAttribute(`height`,`100%`),Object.assign(N.style,{display:`block`,width:`100%`,height:`100%`,cursor:`grab`});let ie=document.createElementNS(M,`g`);N.appendChild(ie);let P=document.createElementNS(M,`g`),F=document.createElementNS(M,`g`);ie.appendChild(P),ie.appendChild(F),p.forEach(e=>{let t=document.createElementNS(M,`line`);t.setAttribute(`x1`,`0`),t.setAttribute(`y1`,`0`),t.setAttribute(`x2`,e.x.toFixed(1)),t.setAttribute(`y2`,e.y.toFixed(1)),t.setAttribute(`stroke`,e.isInDict?`rgba(0, 180, 204, 0.45)`:`rgba(100, 116, 139, 0.35)`),t.setAttribute(`stroke-width`,e.isInDict?`1.8`:`1.2`),e.isInDict||t.setAttribute(`stroke-dasharray`,`4 3`),P.appendChild(t);let n=document.createElementNS(M,`g`);n.setAttribute(`transform`,`translate(${e.x.toFixed(1)}, ${e.y.toFixed(1)})`),n.style.cursor=`pointer`;let i=document.createElementNS(M,`rect`);i.setAttribute(`x`,(-e.width/2).toFixed(1)),i.setAttribute(`y`,(-e.height/2).toFixed(1)),i.setAttribute(`width`,e.width.toFixed(1)),i.setAttribute(`height`,e.height.toFixed(1)),i.setAttribute(`rx`,`7`),i.setAttribute(`fill`,e.isInDict?`#1e293b`:`#151f30`),i.setAttribute(`stroke`,e.isInDict?`#00b4cc`:`#475569`),i.setAttribute(`stroke-width`,e.isInDict?`1.8`:`1.2`),n.appendChild(i);let a=document.createElementNS(M,`text`);a.setAttribute(`x`,`0`),a.setAttribute(`y`,`4`),a.setAttribute(`text-anchor`,`middle`),a.setAttribute(`fill`,e.isInDict?`#f8fafc`:`#cbd5e1`),a.setAttribute(`font-size`,`12`),a.setAttribute(`font-weight`,`600`),a.setAttribute(`font-family`,`system-ui, -apple-system, sans-serif`),a.textContent=e.word,n.appendChild(a),n.addEventListener(`mouseenter`,()=>{i.setAttribute(`fill`,e.isInDict?`#0f172a`:`#1e293b`),i.setAttribute(`stroke`,`#38bdf8`),t.setAttribute(`stroke`,`#38bdf8`),t.setAttribute(`stroke-width`,`2.4`)}),n.addEventListener(`mouseleave`,()=>{i.setAttribute(`fill`,e.isInDict?`#1e293b`:`#151f30`),i.setAttribute(`stroke`,e.isInDict?`#00b4cc`:`#475569`),t.setAttribute(`stroke`,e.isInDict?`rgba(0, 180, 204, 0.45)`:`rgba(100, 116, 139, 0.35)`),t.setAttribute(`stroke-width`,e.isInDict?`1.8`:`1.2`)});let o=()=>{if(e.isInDict)r(e.word);else{let t=e.element.closest(`details`);if(t&&!t.open){let e=t.querySelector(`summary`);e&&e.click()}e.element.scrollIntoView({behavior:`smooth`,block:`center`}),e.element.style.transition=`background-color 0.3s ease`;let n=e.element.style.backgroundColor;e.element.style.backgroundColor=`rgba(0, 180, 204, 0.25)`,setTimeout(()=>{e.element.style.backgroundColor=n},1200)}},s=!1;n.addEventListener(`pointerup`,e=>{he||U.size>1||(e.stopPropagation(),s=!0,setTimeout(()=>{s=!1},400),o())}),n.addEventListener(`click`,e=>{e.stopPropagation(),he||s||o()}),F.appendChild(n)});let I=document.createElementNS(M,`g`),L=document.createElementNS(M,`rect`);L.setAttribute(`x`,(-h/2).toFixed(1)),L.setAttribute(`y`,(-g/2).toFixed(1)),L.setAttribute(`width`,h.toFixed(1)),L.setAttribute(`height`,g.toFixed(1)),L.setAttribute(`rx`,`8`),L.setAttribute(`fill`,`#008fa1`),L.setAttribute(`stroke`,`#38bdf8`),L.setAttribute(`stroke-width`,`2`),I.appendChild(L);let R=document.createElementNS(M,`text`);if(R.setAttribute(`x`,`0`),R.setAttribute(`y`,m?`-2`:`4`),R.setAttribute(`text-anchor`,`middle`),R.setAttribute(`fill`,`#ffffff`),R.setAttribute(`font-size`,`14`),R.setAttribute(`font-weight`,`700`),R.setAttribute(`font-family`,`system-ui, -apple-system, sans-serif`),R.textContent=s,I.appendChild(R),m){let e=document.createElementNS(M,`text`);e.setAttribute(`x`,`0`),e.setAttribute(`y`,`13`),e.setAttribute(`text-anchor`,`middle`),e.setAttribute(`fill`,`#e0f2fe`),e.setAttribute(`font-size`,`9`),e.textContent=m,I.appendChild(e)}F.appendChild(I),w.appendChild(N),a.insertBefore(w,a.firstChild);let z=680,B=380,V=1,le=0,H=0,ue=.3,de=4,fe=0,pe=0,me=1,he=!1,ge=!1,U=new Map,_e=0,ve=1,ye=()=>{ie.setAttribute(`transform`,`translate(${fe.toFixed(1)}, ${pe.toFixed(1)}) scale(${me.toFixed(3)})`)},be=()=>{let e=N.getBoundingClientRect();z=e.width>0?e.width:w.clientWidth||680,B=e.height>0?e.height:w.clientHeight||380,N.setAttribute(`viewBox`,`${-z/2} ${-B/2} ${z} ${B}`);let t=T.getBoundingClientRect(),n=8+(t.height>0?t.height:T.offsetHeight||28)+10,r=Math.max(60,z-28),i=Math.max(60,B-n-14);V=Math.min(r/ne,i/re),ue=Math.min(.3,V*.5),de=Math.max(4,V*3);let a=(n-14)/2;le=-A*V,H=a-j*V},xe=()=>{be(),me=V,fe=le,pe=H,ye()};xe();let Se=null;typeof ResizeObserver<`u`&&(Se=new ResizeObserver(()=>{ge?be():xe()}),Se.observe(w)),D.addEventListener(`click`,e=>{e.stopPropagation(),ge=!1,xe()});let Ce=e=>{if(U.set(e.pointerId,{x:e.clientX,y:e.clientY}),he=!1,U.size===2){let e=Array.from(U.values());_e=Math.hypot(e[0].x-e[1].x,e[0].y-e[1].y),ve=me}N.style.cursor=`grabbing`},we=e=>{if(!U.has(e.pointerId))return;let t=U.get(e.pointerId);if(U.set(e.pointerId,{x:e.clientX,y:e.clientY}),U.size===2){he=!0,ge=!0;let e=Array.from(U.values()),t=Math.hypot(e[0].x-e[1].x,e[0].y-e[1].y);if(_e>0){let e=t/_e;me=Math.min(de,Math.max(ue,ve*e)),ye()}}else if(U.size===1){let n=e.clientX-t.x,r=e.clientY-t.y;if((Math.abs(n)>6||Math.abs(r)>6)&&(he=!0,ge=!0),he){let e=N.getBoundingClientRect(),t=e.width>0?z/e.width:1,i=e.height>0?B/e.height:1;fe+=n*t,pe+=r*i,ye()}}},Te=e=>{U.delete(e.pointerId),U.size===0&&(N.style.cursor=`grab`,setTimeout(()=>{he=!1},50))},Ee=e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault(),ge=!0;let t=e.deltaY<0?1.12:.9;me=Math.min(de,Math.max(ue,me*t)),ye()};return N.addEventListener(`pointerdown`,Ce),window.addEventListener(`pointermove`,we,{passive:!0}),window.addEventListener(`pointerup`,Te,{passive:!0}),window.addEventListener(`pointercancel`,Te,{passive:!0}),N.addEventListener(`wheel`,Ee,{passive:!1}),()=>{Se&&Se.disconnect(),N.removeEventListener(`pointerdown`,Ce),window.removeEventListener(`pointermove`,we),window.removeEventListener(`pointerup`,Te),window.removeEventListener(`pointercancel`,Te),N.removeEventListener(`wheel`,Ee),w.remove()}}var z=`word_bookmarks_v1`,B=`flashcard_swipe_hint_shown_v1`,V=!1,le=!1,H=[];function ue(){try{if(typeof window.matchMedia==`function`&&window.matchMedia(`(display-mode: standalone)`).matches||window.navigator.standalone===!0)return!1;let e=navigator.userAgent||``,t=/(iPhone|iPod|iPad)/i.test(e),n=/Macintosh/i.test(e)&&typeof navigator.maxTouchPoints==`number`&&navigator.maxTouchPoints>1,r=/Macintosh/i.test(e)&&/Safari/i.test(e)&&!/(Chrome|CriOS|Chromium|Edg|OPR|Firefox|FxiOS)/i.test(e);return t||n||r}catch{return!1}}function de(){if(V)return!0;try{if(localStorage.getItem(B)===`1`)return V=!0,!0}catch{}return!1}function fe(){V=!0;try{localStorage.setItem(B,`1`)}catch{}}var pe=`#bm=`;function me(){return`${window.location.href.split(`#`)[0]}${pe}${H.map(e=>e.searchValue.trim()).filter(Boolean).map(e=>encodeURIComponent(e)).join(`,`)}`}function he(){let e=window.location.hash||``;if(!e.startsWith(pe))return null;let t=e.slice(4).trim();if(!t)return[];let n=new Set,r=[];return t.split(`,`).forEach(e=>{if(!e)return;let t=e;try{t=decodeURIComponent(e)}catch{t=e}let i=t.trim();if(!i)return;let a=i.toLowerCase();n.has(a)||(n.add(a),r.push(i))}),r}function ge(){if(window.location.hash.startsWith(pe))try{let e=window.location.href.split(`#`)[0];window.history.replaceState(null,``,e)}catch{}}async function U(e){if(navigator.clipboard&&typeof navigator.clipboard.writeText==`function`)try{return await navigator.clipboard.writeText(e),!0}catch{}try{let t=document.createElement(`textarea`);t.value=e,t.setAttribute(`readonly`,``),Object.assign(t.style,{position:`fixed`,top:`-9999px`,left:`-9999px`,opacity:`0`}),document.body.appendChild(t),t.focus(),t.select(),t.setSelectionRange(0,e.length);let n=document.execCommand(`copy`);if(t.remove(),n)return!0}catch{}return!1}function _e(e){let t=document.getElementById(`bookmark-share-toast`);t&&t.remove();let n=document.createElement(`div`);n.id=`bookmark-share-toast`,n.textContent=e,Object.assign(n.style,{position:`fixed`,top:`max(18px, env(safe-area-inset-top, 18px))`,left:`50%`,transform:`translate3d(-50%, -10px, 0)`,zIndex:`10005`,padding:`10px 16px`,borderRadius:`999px`,backgroundColor:`rgba(15, 23, 42, 0.94)`,border:`1px solid rgba(56, 189, 248, 0.65)`,boxShadow:`0 10px 28px rgba(0, 0, 0, 0.55)`,color:`#e0f2fe`,fontSize:`13px`,fontWeight:`700`,whiteSpace:`nowrap`,maxWidth:`calc(100vw - 32px)`,overflow:`hidden`,textOverflow:`ellipsis`,pointerEvents:`none`,opacity:`0`,transition:`opacity 0.22s ease, transform 0.22s ease`}),document.body.appendChild(n),requestAnimationFrame(()=>{n.style.opacity=`1`,n.style.transform=`translate3d(-50%, 0, 0)`}),setTimeout(()=>{n.style.opacity=`0`,n.style.transform=`translate3d(-50%, -10px, 0)`,setTimeout(()=>{n.remove()},240)},2600)}function ve(e,t,n){let r=e.trim(),i=/^[0-9]+$/.test(r),a;if(i){let e=parseInt(r,10);a=(t.idioms||[]).find(t=>Number(t.num)===e)||(t.words||[]).find(t=>Number(t.num)===e)}else{let e=r.toLowerCase();a=(t.words||[]).find(t=>t.word&&String(t.word).toLowerCase()===e)||(t.idioms||[]).find(t=>t.word&&String(t.word).toLowerCase()===e)}if(a&&a.word){let e=String(a.word).trim(),t=a.num!==void 0&&a.num!==``?String(a.num):``;return{searchValue:i&&t?t:e,word:e,numStr:t,savedAt:n}}return{searchValue:r,word:r,numStr:i?r:``,savedAt:n}}function ye(e,t){let n=document.getElementById(`bookmark-url-import-overlay`);n&&n.remove();let r=Date.now(),i=e.map((e,n)=>ve(e,t,r-n)),a=new Set(H.map(e=>e.searchValue.trim().toLowerCase())),o=i.filter(e=>!a.has(e.searchValue.trim().toLowerCase())),s=i.length-o.length,c=document.createElement(`div`);c.id=`bookmark-url-import-overlay`,Object.assign(c.style,{position:`fixed`,inset:`0`,backgroundColor:`rgba(2, 6, 23, 0.76)`,backdropFilter:`blur(4px)`,webkitBackdropFilter:`blur(4px)`,zIndex:`10002`,display:`flex`,justifyContent:`center`,alignItems:`center`,padding:`16px`,boxSizing:`border-box`});let l=document.createElement(`div`);Object.assign(l.style,{width:`100%`,maxWidth:`380px`,backgroundColor:`#0f172a`,border:`1px solid #334155`,borderRadius:`12px`,boxShadow:`0 18px 40px rgba(0, 0, 0, 0.72)`,padding:`clamp(16px, 4.5vw, 22px)`,boxSizing:`border-box`,display:`flex`,flexDirection:`column`,gap:`12px`,textAlign:`center`,color:`#f8fafc`});let u=document.createElement(`div`);Object.assign(u.style,{display:`flex`,alignItems:`center`,justifyContent:`center`,gap:`8px`,fontSize:`clamp(15px, 4.2vw, 17px)`,fontWeight:`700`,color:`#38bdf8`});let d=document.createElement(`i`);d.className=`fa-solid fa-link`;let f=document.createElement(`span`);f.textContent=`単語帳の復元`,u.appendChild(d),u.appendChild(f);let p=document.createElement(`div`);if(Object.assign(p.style,{fontSize:`clamp(12px, 3.4vw, 13.5px)`,lineHeight:`1.6`,color:`#cbd5e1`}),o.length>0){let e=s>0?`<div style="margin-top: 4px; font-size: 12px; color: #94a3b8;">※すでに登録済みの ${s} 件はスキップされます</div>`:``;p.innerHTML=`引き継ぎURLから <span style="color: #38bdf8; font-weight: 700;">${o.length}</span> 件の単語を単語帳に追加しますか？${e}`}else p.innerHTML=`引き継ぎURLの <span style="color: #38bdf8; font-weight: 700;">${i.length}</span> 件は、すべて現在の単語帳に登録済みです。`;if(l.appendChild(u),l.appendChild(p),o.length>0){let e=document.createElement(`div`);Object.assign(e.style,{padding:`8px 10px`,borderRadius:`8px`,backgroundColor:`#1e293b`,border:`1px solid #334155`,fontSize:`12px`,lineHeight:`1.5`,color:`#e2e8f0`,textAlign:`left`,maxHeight:`84px`,overflowY:`auto`,wordBreak:`break-word`});let t=o.slice(0,8).map(e=>e.numStr?`${e.numStr}. ${e.word}`:e.word),n=o.length>8?` ほか ${o.length-8} 件`:``;e.textContent=t.join(` / `)+n,l.appendChild(e)}let m=document.createElement(`div`);Object.assign(m.style,{display:`flex`,gap:`10px`,marginTop:`4px`});let h=()=>{ge(),c.remove()},g=document.createElement(`button`);if(g.type=`button`,g.textContent=o.length>0?`キャンセル`:`閉じる`,Object.assign(g.style,{flex:`1 1 0`,padding:`9px 12px`,fontSize:`clamp(12px, 3.4vw, 13px)`,fontWeight:`600`,backgroundColor:`#1e293b`,color:`#cbd5e1`,border:`1px solid #475569`,borderRadius:`8px`,cursor:`pointer`,transition:`background-color 0.15s ease, color 0.15s ease`}),g.addEventListener(`mouseenter`,()=>{g.style.backgroundColor=`#334155`,g.style.color=`#ffffff`}),g.addEventListener(`mouseleave`,()=>{g.style.backgroundColor=`#1e293b`,g.style.color=`#cbd5e1`}),g.addEventListener(`click`,e=>{e.preventDefault(),e.stopPropagation(),h()}),m.appendChild(g),o.length>0){let e=document.createElement(`button`);e.type=`button`,e.textContent=`復元する`,Object.assign(e.style,{flex:`1 1 0`,padding:`9px 12px`,fontSize:`clamp(12px, 3.4vw, 13px)`,fontWeight:`700`,backgroundColor:`rgba(0, 180, 204, 0.24)`,color:`#7dd3fc`,border:`1px solid rgba(56, 189, 248, 0.65)`,borderRadius:`8px`,cursor:`pointer`,transition:`background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease`}),e.addEventListener(`mouseenter`,()=>{e.style.backgroundColor=`rgba(0, 180, 204, 0.40)`,e.style.borderColor=`#38bdf8`,e.style.color=`#ffffff`}),e.addEventListener(`mouseleave`,()=>{e.style.backgroundColor=`rgba(0, 180, 204, 0.24)`,e.style.borderColor=`rgba(56, 189, 248, 0.65)`,e.style.color=`#7dd3fc`}),e.addEventListener(`click`,e=>{e.preventDefault(),e.stopPropagation(),H=[...o,...H],xe(),Ue(),Ie(),h(),_e(`${o.length} 件の単語を単語帳に復元しました`)}),m.appendChild(e)}c.addEventListener(`click`,e=>{e.target===c&&h()}),l.appendChild(m),c.appendChild(l),document.body.appendChild(c)}function be(e){let t=he();if(!t)return;if(t.length===0){ge();return}let n=0,r=()=>{let i=e();Array.isArray(i.words)&&i.words.length>0||Array.isArray(i.idioms)&&i.idioms.length>0||n>=25?ye(t,i):(n++,setTimeout(r,200))};r()}try{let e=JSON.parse(localStorage.getItem(z)||`[]`);Array.isArray(e)&&(H=e.filter(e=>!!(e&&typeof e.searchValue==`string`&&typeof e.word==`string`)))}catch{H=[]}function xe(){try{localStorage.setItem(z,JSON.stringify(H))}catch{}}function Se(e){let t=e.trim().toLowerCase();return H.some(e=>e.searchValue.trim().toLowerCase()===t)}function Ce(e,t){let n=String(e.word||``).trim();if(!n)return!1;let r=e.num!==void 0&&e.num!==``?String(e.num):``,i=t&&r?r:n,a=i.toLowerCase(),o=H.findIndex(e=>e.searchValue.toLowerCase()===a),s=!1;return o>=0?(H.splice(o,1),s=!1):(H.unshift({searchValue:i,word:n,numStr:r,savedAt:Date.now()}),s=!0),xe(),Ue(),s}function we(e){let t=e.trim().toLowerCase();H=H.filter(e=>e.searchValue.trim().toLowerCase()!==t),xe(),Ue(),Ie()}var Te=null,Ee=!1,W=null,G=null,De=null,Oe=null,ke=null,Ae=!1,je=null,Me=null,Ne=null,Pe=null;function Fe(){if(Ae||!G||!Te||!Te.word)return;let e=String(Te.word).trim(),t=Te.num!==void 0&&Te.num!==``?String(Te.num):``,n=Se(Ee&&t?t:e),r=G.querySelector(`i`),i=G.querySelector(`.liquid-btn-label`);r&&(r.className=n?`fa-solid fa-star`:`fa-regular fa-star`,r.style.color=n?`#fbbf24`:`#ffffff`,r.style.opacity=``,r.style.filter=n?`drop-shadow(0 1px 2px rgba(15, 23, 42, 0.95)) drop-shadow(0 0 6px rgba(251, 191, 36, 0.65))`:``),i&&(i.textContent=`登録`,i.style.color=n?`#fde68a`:`#f8fafc`),G.classList.toggle(`is-active-star`,n)}function Ie(){document.querySelectorAll(`.entry-bookmark-btn`).forEach(e=>{Re(e,Se(e.dataset.searchValue||``))}),Fe()}function Le(e,t){Te=e,Ee=t,W&&(je&&je(),Me&&Me(),Ne&&Ne(),De&&De.classList.remove(`is-playing-audio`),!e||!e.word?(Oe&&Oe(),W.style.opacity=`0`,W.style.pointerEvents=`none`,W.style.transform=`translate3d(0, 20px, 0) scale(0.9)`):(Oe&&Oe(),ke&&ke(),Fe(),W.style.opacity=`1`,W.style.pointerEvents=`auto`,W.style.transform=`translate3d(0, 0, 0) scale(1)`))}function Re(e,t){e.innerHTML=t?`<i class="fa-solid fa-star" style="color: #fbbf24;"></i><span>保存済</span>`:`<i class="fa-regular fa-star" style="color: #94a3b8;"></i><span>単語帳</span>`,Object.assign(e.style,{backgroundColor:t?`rgba(251, 191, 36, 0.14)`:`rgba(30, 41, 59, 0.8)`,borderColor:t?`rgba(251, 191, 36, 0.5)`:`#334155`,color:t?`#fde68a`:`#cbd5e1`})}function ze(e,t,n){let r=e.querySelector(`.head`);if(!r||!t.word)return;let i=String(t.word).trim(),a=t.num!==void 0&&t.num!==``?String(t.num):``,o=n&&a?a:i;Object.assign(r.style,{display:`flex`,justifyContent:`space-between`,alignItems:`center`,gap:`12px`,flexWrap:`wrap`});let s=r.textContent||``;r.textContent=``;let c=document.createElement(`span`);c.textContent=s,r.appendChild(c);let l=document.createElement(`button`);l.type=`button`,l.className=`entry-bookmark-btn`,l.dataset.searchValue=o,Object.assign(l.style,{display:`inline-flex`,alignItems:`center`,gap:`6px`,padding:`6px 12px`,fontSize:`13px`,fontWeight:`600`,borderRadius:`8px`,border:`1px solid #334155`,cursor:`pointer`,flexShrink:`0`,transition:`all 0.2s ease`}),Re(l,Se(o)),l.addEventListener(`click`,e=>{e.preventDefault(),e.stopPropagation();let r=Ce(t,n);Re(l,r),Fe()}),r.appendChild(l)}function Be(e,t,n){let r=e.trim(),i=/^[0-9]+$/.test(r),a;if(i){let e=parseInt(r,10);a=(n.idioms||[]).find(t=>Number(t.num)===e)||(n.words||[]).find(t=>Number(t.num)===e)}else a=(n.words||[]).find(e=>e.word&&String(e.word).toLowerCase()===r.toLowerCase())||(n.idioms||[]).find(e=>e.word&&String(e.word).toLowerCase()===r.toLowerCase());if(!a&&t){let e=t.trim().toLowerCase();a=(n.words||[]).find(t=>t.word&&String(t.word).toLowerCase()===e)||(n.idioms||[]).find(t=>t.word&&String(t.word).toLowerCase()===e)}let o=String(a?.word||t).trim(),s=a?.num!==void 0&&a?.num!==``?String(a.num):``,c=[],l=[];if(a){let e=re(o.toLowerCase(),n.words||[]),t=Object.keys(a).filter(e=>e!==`num`&&e!==`word`&&e!==`partOfSpeech`&&!/^h\d+/i.test(e)&&!e.startsWith(`related`)&&!/^tag\d+/i.test(e)&&!/^p\d+/i.test(e)&&typeof a[e]==`string`&&String(a[e]).trim()!==``),r=e=>{let t=e.replace(/<[^>]+>/g,``).replace(/^[\s【]+|[\s】]+$/g,``).trim();t&&t.split(/\s*[,，、]\s*/).map(e=>e.trim()).filter(Boolean).forEach(e=>{c.includes(e)||c.push(e)})};t.forEach(t=>{let n=String(a[t]).replace(/<\/span>(\r?\n)?<span class="ml">/g,`</b></span>$1<span class="ml">`),i=[...n.matchAll(/<span class="w">([\s\S]*?)<\/span>/g)];if(i.forEach(e=>{let t=e[1].replace(/<[^>]+>/g,``).replace(/^[\s【]+|[\s】]+$/g,``).trim();if(!t)return;let n=t.search(/[：:]/);r(n>=0?t.slice(n+1):t.replace(/^\d+\s*\.\s*/,``))}),i.length===0){let e=n.replace(/<span class="ml">[\s\S]*/g,``);[...e.matchAll(/<b>\s*【([\s\S]*?)】\s*(?:<\/b>)?/g),...e.matchAll(/【([^】]+)】/g)].forEach(e=>{let t=e[1].replace(/<[^>]+>/g,``).trim();if(!t)return;let n=t.search(/[：:]/);r(n>=0?t.slice(n+1):t.replace(/^\d+\s*\.\s*/,``))})}let o=e(n),s=document.createElement(`div`);s.innerHTML=o,s.querySelectorAll(`.sample_image, img`).forEach(e=>{let t=e.nextElementSibling;t&&t.tagName===`BR`&&t.remove(),e.remove()}),Array.from(s.querySelectorAll(`.ml`)).filter(e=>!e.parentElement?.closest(`.ml`)).forEach(e=>{let t=e.innerHTML.trim();t&&l.push(t)})})}if(c.length===0&&a){let e=(String(a.i2||a.i1||``).split(/<span class="ml">/)[0]||``).replace(/<[^>]+>/g,``).replace(/^[\s【]+|[\s】]+$/g,``).trim();if(e){let t=e.search(/[：:]/);(t>=0?e.slice(t+1):e.replace(/^\d+\s*\.\s*/,``)).split(/\s*[,，、]\s*/).map(e=>e.trim()).filter(Boolean).forEach(e=>c.push(e))}}return{searchValue:r,word:o,numStr:s,meanings:c,mlHtml:l.join(`<br><br>`)}}var Ve=null,He=null,K=H.length;function Ue(){let e=H.length;Ve&&(Ve.textContent=String(e),Ve.style.display=e>0?`inline-flex`:`none`),He&&(He.textContent=e>99?`99+`:String(e),He.style.display=e>0?`inline-flex`:`none`,e>K&&(He.classList.remove(`is-pop`),He.offsetWidth,He.classList.add(`is-pop`))),K=e}function We(e,t,n,r){let i=document.querySelector(`.search-container`);if(!i||!i.parentElement)return;let a=document.getElementById(`siteHeader`);a&&a.remove();let o=document.getElementById(`openBookmarkModalBtn`);o&&o.remove();let s=document.createElement(`header`);s.id=`siteHeader`,s.className=`site-header`,Object.assign(s.style,{width:`95%`,maxWidth:`960px`,margin:`0 auto`,padding:`14px 0 6px 0`,display:`flex`,justifyContent:`space-between`,alignItems:`center`,gap:`12px`,boxSizing:`border-box`,cursor:`pointer`,userSelect:`none`});let c=document.createElement(`div`);c.className=`site-header-brand`,Object.assign(c.style,{display:`inline-flex`,alignItems:`center`,gap:`10px`,minWidth:`0`,transition:`opacity 0.2s ease`});let l=document.createElement(`span`);Object.assign(l.style,{width:`32px`,height:`32px`,borderRadius:`8px`,background:`linear-gradient(135deg, rgba(0, 180, 204, 0.22) 0%, rgba(0, 143, 161, 0.1) 100%)`,border:`1px solid rgba(0, 180, 204, 0.4)`,display:`inline-flex`,alignItems:`center`,justifyContent:`center`,flexShrink:`0`});let u=document.createElement(`i`);u.className=`fa-solid fa-book-open`,u.style.color=`#00b4cc`,u.style.fontSize=`14px`,l.appendChild(u);let d=document.createElement(`div`);Object.assign(d.style,{display:`flex`,flexDirection:`column`,minWidth:`0`});let f=document.createElement(`span`);f.textContent=`単語学習 サポート`,Object.assign(f.style,{fontSize:`17px`,fontWeight:`800`,color:`#f8fafc`,letterSpacing:`0.03em`,lineHeight:`1.2`,whiteSpace:`nowrap`,overflow:`hidden`,textOverflow:`ellipsis`});let p=document.createElement(`span`);p.textContent=`語源・コアイメージ`,Object.assign(p.style,{fontSize:`11px`,color:`#94a3b8`,lineHeight:`1.2`,marginTop:`4px`}),d.appendChild(f),d.appendChild(p),c.appendChild(l),c.appendChild(d);let m=document.createElement(`button`);m.type=`button`,m.id=`openBookmarkModalBtn`,m.title=`マイ単語帳・フラッシュカード復習`,Object.assign(m.style,{padding:`9px 14px`,flex:`0 0 auto`,fontSize:`14px`,border:`1px solid #334155`,backgroundColor:`#1e293b`,color:`#f8fafc`,borderRadius:`9px`,cursor:`pointer`,display:`inline-flex`,alignItems:`center`,gap:`7px`,fontWeight:`700`,transition:`all 0.2s ease`});let h=document.createElement(`i`);h.className=`fa-solid fa-star`,h.style.color=`#fbbf24`;let g=document.createElement(`span`);if(g.textContent=`単語帳`,Ve=document.createElement(`span`),Object.assign(Ve.style,{backgroundColor:`#00b4cc`,color:`#ffffff`,fontSize:`11px`,fontWeight:`700`,padding:`1px 6px`,borderRadius:`999px`,minWidth:`18px`,height:`18px`,alignItems:`center`,justifyContent:`center`,lineHeight:`1`}),m.appendChild(h),m.appendChild(g),m.appendChild(Ve),Ue(),m.addEventListener(`mouseenter`,()=>{m.style.borderColor=`#00b4cc`,m.style.backgroundColor=`#0f172a`}),m.addEventListener(`mouseleave`,()=>{m.style.borderColor=`#334155`,m.style.backgroundColor=`#1e293b`}),m.addEventListener(`click`,r=>{r.preventDefault(),r.stopPropagation(),Ge(e,t,n)}),s.addEventListener(`mouseenter`,e=>{m.contains(e.target)||(c.style.opacity=`0.82`)}),s.addEventListener(`mouseleave`,()=>{c.style.opacity=`1`}),s.addEventListener(`click`,e=>{m.contains(e.target)||(e.preventDefault(),r())}),s.appendChild(c),s.appendChild(m),i.parentElement.insertBefore(s,i),Object.assign(i.style,{position:`relative`,top:`auto`}),!document.getElementById(`liquid-glass-svg-defs`)){let e=document.createElementNS(`http://www.w3.org/2000/svg`,`svg`);e.id=`liquid-glass-svg-defs`,Object.assign(e.style,{position:`fixed`,width:`0`,height:`0`,pointerEvents:`none`,opacity:`0`}),e.innerHTML=`
+    `;let D=document.createElement(`button`);D.type=`button`,D.textContent=`位置リセット`,Object.assign(D.style,{pointerEvents:`auto`,backgroundColor:`rgba(30, 41, 59, 0.85)`,color:`#cbd5e1`,border:`1px solid #334155`,borderRadius:`5px`,padding:`2px 8px`,fontSize:`11px`,cursor:`pointer`}),T.appendChild(E),T.appendChild(D),w.appendChild(T);let O=-h/2-4,k=h/2+4,ee=-g/2-4,te=g/2+4;p.forEach(e=>{O=Math.min(O,e.x-e.width/2-4),k=Math.max(k,e.x+e.width/2+4),ee=Math.min(ee,e.y-e.height/2-4),te=Math.max(te,e.y+e.height/2+4)});let ne=Math.max(1,k-O),re=Math.max(1,te-ee),A=(O+k)/2,j=(ee+te)/2,M=`http://www.w3.org/2000/svg`,N=document.createElementNS(M,`svg`);N.setAttribute(`width`,`100%`),N.setAttribute(`height`,`100%`),Object.assign(N.style,{display:`block`,width:`100%`,height:`100%`,cursor:`grab`});let ie=document.createElementNS(M,`g`);N.appendChild(ie);let P=document.createElementNS(M,`g`),F=document.createElementNS(M,`g`);ie.appendChild(P),ie.appendChild(F),p.forEach(e=>{let t=document.createElementNS(M,`line`);t.setAttribute(`x1`,`0`),t.setAttribute(`y1`,`0`),t.setAttribute(`x2`,e.x.toFixed(1)),t.setAttribute(`y2`,e.y.toFixed(1)),t.setAttribute(`stroke`,e.isInDict?`rgba(0, 180, 204, 0.45)`:`rgba(100, 116, 139, 0.35)`),t.setAttribute(`stroke-width`,e.isInDict?`1.8`:`1.2`),e.isInDict||t.setAttribute(`stroke-dasharray`,`4 3`),P.appendChild(t);let n=document.createElementNS(M,`g`);n.setAttribute(`transform`,`translate(${e.x.toFixed(1)}, ${e.y.toFixed(1)})`),n.style.cursor=`pointer`;let i=document.createElementNS(M,`rect`);i.setAttribute(`x`,(-e.width/2).toFixed(1)),i.setAttribute(`y`,(-e.height/2).toFixed(1)),i.setAttribute(`width`,e.width.toFixed(1)),i.setAttribute(`height`,e.height.toFixed(1)),i.setAttribute(`rx`,`7`),i.setAttribute(`fill`,e.isInDict?`#1e293b`:`#151f30`),i.setAttribute(`stroke`,e.isInDict?`#00b4cc`:`#475569`),i.setAttribute(`stroke-width`,e.isInDict?`1.8`:`1.2`),n.appendChild(i);let a=document.createElementNS(M,`text`);a.setAttribute(`x`,`0`),a.setAttribute(`y`,`4`),a.setAttribute(`text-anchor`,`middle`),a.setAttribute(`fill`,e.isInDict?`#f8fafc`:`#cbd5e1`),a.setAttribute(`font-size`,`12`),a.setAttribute(`font-weight`,`600`),a.setAttribute(`font-family`,`system-ui, -apple-system, sans-serif`),a.textContent=e.word,n.appendChild(a),n.addEventListener(`mouseenter`,()=>{i.setAttribute(`fill`,e.isInDict?`#0f172a`:`#1e293b`),i.setAttribute(`stroke`,`#38bdf8`),t.setAttribute(`stroke`,`#38bdf8`),t.setAttribute(`stroke-width`,`2.4`)}),n.addEventListener(`mouseleave`,()=>{i.setAttribute(`fill`,e.isInDict?`#1e293b`:`#151f30`),i.setAttribute(`stroke`,e.isInDict?`#00b4cc`:`#475569`),t.setAttribute(`stroke`,e.isInDict?`rgba(0, 180, 204, 0.45)`:`rgba(100, 116, 139, 0.35)`),t.setAttribute(`stroke-width`,e.isInDict?`1.8`:`1.2`)});let o=()=>{if(e.isInDict)r(e.word);else{let t=e.element.closest(`details`);if(t&&!t.open){let e=t.querySelector(`summary`);e&&e.click()}e.element.scrollIntoView({behavior:`smooth`,block:`center`}),e.element.style.transition=`background-color 0.3s ease`;let n=e.element.style.backgroundColor;e.element.style.backgroundColor=`rgba(0, 180, 204, 0.25)`,setTimeout(()=>{e.element.style.backgroundColor=n},1200)}},s=!1;n.addEventListener(`pointerup`,e=>{he||U.size>1||(e.stopPropagation(),s=!0,setTimeout(()=>{s=!1},400),o())}),n.addEventListener(`click`,e=>{e.stopPropagation(),he||s||o()}),F.appendChild(n)});let I=document.createElementNS(M,`g`),L=document.createElementNS(M,`rect`);L.setAttribute(`x`,(-h/2).toFixed(1)),L.setAttribute(`y`,(-g/2).toFixed(1)),L.setAttribute(`width`,h.toFixed(1)),L.setAttribute(`height`,g.toFixed(1)),L.setAttribute(`rx`,`8`),L.setAttribute(`fill`,`#008fa1`),L.setAttribute(`stroke`,`#38bdf8`),L.setAttribute(`stroke-width`,`2`),I.appendChild(L);let R=document.createElementNS(M,`text`);if(R.setAttribute(`x`,`0`),R.setAttribute(`y`,m?`-2`:`4`),R.setAttribute(`text-anchor`,`middle`),R.setAttribute(`fill`,`#ffffff`),R.setAttribute(`font-size`,`14`),R.setAttribute(`font-weight`,`700`),R.setAttribute(`font-family`,`system-ui, -apple-system, sans-serif`),R.textContent=s,I.appendChild(R),m){let e=document.createElementNS(M,`text`);e.setAttribute(`x`,`0`),e.setAttribute(`y`,`13`),e.setAttribute(`text-anchor`,`middle`),e.setAttribute(`fill`,`#e0f2fe`),e.setAttribute(`font-size`,`9`),e.textContent=m,I.appendChild(e)}F.appendChild(I),w.appendChild(N),a.insertBefore(w,a.firstChild);let z=680,B=380,V=1,le=0,H=0,ue=.3,de=4,fe=0,pe=0,me=1,he=!1,ge=!1,U=new Map,_e=0,ve=1,ye=()=>{ie.setAttribute(`transform`,`translate(${fe.toFixed(1)}, ${pe.toFixed(1)}) scale(${me.toFixed(3)})`)},be=()=>{let e=N.getBoundingClientRect();z=e.width>0?e.width:w.clientWidth||680,B=e.height>0?e.height:w.clientHeight||380,N.setAttribute(`viewBox`,`${-z/2} ${-B/2} ${z} ${B}`);let t=T.getBoundingClientRect(),n=8+(t.height>0?t.height:T.offsetHeight||28)+10,r=Math.max(60,z-28),i=Math.max(60,B-n-14);V=Math.min(r/ne,i/re),ue=Math.min(.3,V*.5),de=Math.max(4,V*3);let a=(n-14)/2;le=-A*V,H=a-j*V},xe=()=>{be(),me=V,fe=le,pe=H,ye()};xe();let Se=null;typeof ResizeObserver<`u`&&(Se=new ResizeObserver(()=>{ge?be():xe()}),Se.observe(w)),D.addEventListener(`click`,e=>{e.stopPropagation(),ge=!1,xe()});let Ce=e=>{if(U.set(e.pointerId,{x:e.clientX,y:e.clientY}),he=!1,U.size===2){let e=Array.from(U.values());_e=Math.hypot(e[0].x-e[1].x,e[0].y-e[1].y),ve=me}N.style.cursor=`grabbing`},we=e=>{if(!U.has(e.pointerId))return;let t=U.get(e.pointerId);if(U.set(e.pointerId,{x:e.clientX,y:e.clientY}),U.size===2){he=!0,ge=!0;let e=Array.from(U.values()),t=Math.hypot(e[0].x-e[1].x,e[0].y-e[1].y);if(_e>0){let e=t/_e;me=Math.min(de,Math.max(ue,ve*e)),ye()}}else if(U.size===1){let n=e.clientX-t.x,r=e.clientY-t.y;if((Math.abs(n)>6||Math.abs(r)>6)&&(he=!0,ge=!0),he){let e=N.getBoundingClientRect(),t=e.width>0?z/e.width:1,i=e.height>0?B/e.height:1;fe+=n*t,pe+=r*i,ye()}}},Te=e=>{U.delete(e.pointerId),U.size===0&&(N.style.cursor=`grab`,setTimeout(()=>{he=!1},50))},Ee=e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault(),ge=!0;let t=e.deltaY<0?1.12:.9;me=Math.min(de,Math.max(ue,me*t)),ye()};return N.addEventListener(`pointerdown`,Ce),window.addEventListener(`pointermove`,we,{passive:!0}),window.addEventListener(`pointerup`,Te,{passive:!0}),window.addEventListener(`pointercancel`,Te,{passive:!0}),N.addEventListener(`wheel`,Ee,{passive:!1}),()=>{Se&&Se.disconnect(),N.removeEventListener(`pointerdown`,Ce),window.removeEventListener(`pointermove`,we),window.removeEventListener(`pointerup`,Te),window.removeEventListener(`pointercancel`,Te),N.removeEventListener(`wheel`,Ee),w.remove()}}var z=`word_bookmarks_v1`,B=`flashcard_swipe_hint_shown_v1`,V=!1,le=!1,H=[];function ue(){try{if(typeof window.matchMedia==`function`&&window.matchMedia(`(display-mode: standalone)`).matches||window.navigator.standalone===!0)return!1;let e=navigator.userAgent||``,t=/(iPhone|iPod|iPad)/i.test(e),n=/Macintosh/i.test(e)&&typeof navigator.maxTouchPoints==`number`&&navigator.maxTouchPoints>1,r=/Macintosh/i.test(e)&&/Safari/i.test(e)&&!/(Chrome|CriOS|Chromium|Edg|OPR|Firefox|FxiOS)/i.test(e);return t||n||r}catch{return!1}}function de(){if(V)return!0;try{if(localStorage.getItem(B)===`1`)return V=!0,!0}catch{}return!1}function fe(){V=!0;try{localStorage.setItem(B,`1`)}catch{}}var pe=`#bm=`;function me(){return`${window.location.href.split(`#`)[0]}${pe}${H.map(e=>e.searchValue.trim()).filter(Boolean).map(e=>encodeURIComponent(e)).join(`,`)}`}function he(){let e=window.location.hash||``;if(!e.startsWith(pe))return null;let t=e.slice(4).trim();if(!t)return[];let n=new Set,r=[];return t.split(`,`).forEach(e=>{if(!e)return;let t=e;try{t=decodeURIComponent(e)}catch{t=e}let i=t.trim();if(!i)return;let a=i.toLowerCase();n.has(a)||(n.add(a),r.push(i))}),r}function ge(){if(window.location.hash.startsWith(pe))try{let e=window.location.href.split(`#`)[0];window.history.replaceState(null,``,e)}catch{}}async function U(e){if(navigator.clipboard&&typeof navigator.clipboard.writeText==`function`)try{return await navigator.clipboard.writeText(e),!0}catch{}try{let t=document.createElement(`textarea`);t.value=e,t.setAttribute(`readonly`,``),Object.assign(t.style,{position:`fixed`,top:`-9999px`,left:`-9999px`,opacity:`0`}),document.body.appendChild(t),t.focus(),t.select(),t.setSelectionRange(0,e.length);let n=document.execCommand(`copy`);if(t.remove(),n)return!0}catch{}return!1}function _e(e){let t=document.getElementById(`bookmark-share-toast`);t&&t.remove();let n=document.createElement(`div`);n.id=`bookmark-share-toast`,n.textContent=e,Object.assign(n.style,{position:`fixed`,top:`max(18px, env(safe-area-inset-top, 18px))`,left:`50%`,transform:`translate3d(-50%, -10px, 0)`,zIndex:`10005`,padding:`10px 16px`,borderRadius:`999px`,backgroundColor:`rgba(15, 23, 42, 0.94)`,border:`1px solid rgba(56, 189, 248, 0.65)`,boxShadow:`0 10px 28px rgba(0, 0, 0, 0.55)`,color:`#e0f2fe`,fontSize:`13px`,fontWeight:`700`,whiteSpace:`nowrap`,maxWidth:`calc(100vw - 32px)`,overflow:`hidden`,textOverflow:`ellipsis`,pointerEvents:`none`,opacity:`0`,transition:`opacity 0.22s ease, transform 0.22s ease`}),document.body.appendChild(n),requestAnimationFrame(()=>{n.style.opacity=`1`,n.style.transform=`translate3d(-50%, 0, 0)`}),setTimeout(()=>{n.style.opacity=`0`,n.style.transform=`translate3d(-50%, -10px, 0)`,setTimeout(()=>{n.remove()},240)},2600)}function ve(e,t,n){let r=e.trim(),i=/^[0-9]+$/.test(r),a;if(i){let e=parseInt(r,10);a=(t.idioms||[]).find(t=>Number(t.num)===e)||(t.words||[]).find(t=>Number(t.num)===e)}else{let e=r.toLowerCase();a=(t.words||[]).find(t=>t.word&&String(t.word).toLowerCase()===e)||(t.idioms||[]).find(t=>t.word&&String(t.word).toLowerCase()===e)}if(a&&a.word){let e=String(a.word).trim(),t=a.num!==void 0&&a.num!==``?String(a.num):``;return{searchValue:i&&t?t:e,word:e,numStr:t,savedAt:n}}return{searchValue:r,word:r,numStr:i?r:``,savedAt:n}}function ye(e,t){let n=document.getElementById(`bookmark-url-import-overlay`);n&&n.remove();let r=Date.now(),i=e.map((e,n)=>ve(e,t,r-n)),a=new Set(H.map(e=>e.searchValue.trim().toLowerCase())),o=i.filter(e=>!a.has(e.searchValue.trim().toLowerCase())),s=i.length-o.length,c=document.createElement(`div`);c.id=`bookmark-url-import-overlay`,Object.assign(c.style,{position:`fixed`,inset:`0`,backgroundColor:`rgba(2, 6, 23, 0.76)`,backdropFilter:`blur(4px)`,webkitBackdropFilter:`blur(4px)`,zIndex:`10002`,display:`flex`,justifyContent:`center`,alignItems:`center`,padding:`16px`,boxSizing:`border-box`});let l=document.createElement(`div`);Object.assign(l.style,{width:`100%`,maxWidth:`380px`,backgroundColor:`#0f172a`,border:`1px solid #334155`,borderRadius:`12px`,boxShadow:`0 18px 40px rgba(0, 0, 0, 0.72)`,padding:`clamp(16px, 4.5vw, 22px)`,boxSizing:`border-box`,display:`flex`,flexDirection:`column`,gap:`12px`,textAlign:`center`,color:`#f8fafc`});let u=document.createElement(`div`);Object.assign(u.style,{display:`flex`,alignItems:`center`,justifyContent:`center`,gap:`8px`,fontSize:`clamp(15px, 4.2vw, 17px)`,fontWeight:`700`,color:`#38bdf8`});let d=document.createElement(`i`);d.className=`fa-solid fa-link`;let f=document.createElement(`span`);f.textContent=`単語帳の復元`,u.appendChild(d),u.appendChild(f);let p=document.createElement(`div`);if(Object.assign(p.style,{fontSize:`clamp(12px, 3.4vw, 13.5px)`,lineHeight:`1.6`,color:`#cbd5e1`}),o.length>0){let e=s>0?`<div style="margin-top: 4px; font-size: 12px; color: #94a3b8;">※すでに登録済みの ${s} 件はスキップされます</div>`:``;p.innerHTML=`引き継ぎURLから <span style="color: #38bdf8; font-weight: 700;">${o.length}</span> 件の単語を単語帳に追加しますか？${e}`}else p.innerHTML=`引き継ぎURLの <span style="color: #38bdf8; font-weight: 700;">${i.length}</span> 件は、すべて現在の単語帳に登録済みです。`;if(l.appendChild(u),l.appendChild(p),o.length>0){let e=document.createElement(`div`);Object.assign(e.style,{padding:`8px 10px`,borderRadius:`8px`,backgroundColor:`#1e293b`,border:`1px solid #334155`,fontSize:`12px`,lineHeight:`1.5`,color:`#e2e8f0`,textAlign:`left`,maxHeight:`84px`,overflowY:`auto`,wordBreak:`break-word`});let t=o.slice(0,8).map(e=>e.numStr?`${e.numStr}. ${e.word}`:e.word),n=o.length>8?` ほか ${o.length-8} 件`:``;e.textContent=t.join(` / `)+n,l.appendChild(e)}let m=document.createElement(`div`);Object.assign(m.style,{display:`flex`,gap:`10px`,marginTop:`4px`});let h=()=>{ge(),c.remove()},g=document.createElement(`button`);if(g.type=`button`,g.textContent=o.length>0?`キャンセル`:`閉じる`,Object.assign(g.style,{flex:`1 1 0`,padding:`9px 12px`,fontSize:`clamp(12px, 3.4vw, 13px)`,fontWeight:`600`,backgroundColor:`#1e293b`,color:`#cbd5e1`,border:`1px solid #475569`,borderRadius:`8px`,cursor:`pointer`,transition:`background-color 0.15s ease, color 0.15s ease`}),g.addEventListener(`mouseenter`,()=>{g.style.backgroundColor=`#334155`,g.style.color=`#ffffff`}),g.addEventListener(`mouseleave`,()=>{g.style.backgroundColor=`#1e293b`,g.style.color=`#cbd5e1`}),g.addEventListener(`click`,e=>{e.preventDefault(),e.stopPropagation(),h()}),m.appendChild(g),o.length>0){let e=document.createElement(`button`);e.type=`button`,e.textContent=`復元する`,Object.assign(e.style,{flex:`1 1 0`,padding:`9px 12px`,fontSize:`clamp(12px, 3.4vw, 13px)`,fontWeight:`700`,backgroundColor:`rgba(0, 180, 204, 0.24)`,color:`#7dd3fc`,border:`1px solid rgba(56, 189, 248, 0.65)`,borderRadius:`8px`,cursor:`pointer`,transition:`background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease`}),e.addEventListener(`mouseenter`,()=>{e.style.backgroundColor=`rgba(0, 180, 204, 0.40)`,e.style.borderColor=`#38bdf8`,e.style.color=`#ffffff`}),e.addEventListener(`mouseleave`,()=>{e.style.backgroundColor=`rgba(0, 180, 204, 0.24)`,e.style.borderColor=`rgba(56, 189, 248, 0.65)`,e.style.color=`#7dd3fc`}),e.addEventListener(`click`,e=>{e.preventDefault(),e.stopPropagation(),H=[...o,...H],xe(),Ue(),Ie(),h(),_e(`${o.length} 件の単語を単語帳に復元しました`)}),m.appendChild(e)}c.addEventListener(`click`,e=>{e.target===c&&h()}),l.appendChild(m),c.appendChild(l),document.body.appendChild(c)}function be(e){let t=he();if(!t)return;if(t.length===0){ge();return}let n=0,r=()=>{let i=e();Array.isArray(i.words)&&i.words.length>0||Array.isArray(i.idioms)&&i.idioms.length>0||n>=25?ye(t,i):(n++,setTimeout(r,200))};r()}try{let e=JSON.parse(localStorage.getItem(z)||`[]`);Array.isArray(e)&&(H=e.filter(e=>!!(e&&typeof e.searchValue==`string`&&typeof e.word==`string`)))}catch{H=[]}function xe(){try{localStorage.setItem(z,JSON.stringify(H))}catch{}}function Se(e){let t=e.trim().toLowerCase();return H.some(e=>e.searchValue.trim().toLowerCase()===t)}function Ce(e,t){let n=String(e.word||``).trim();if(!n)return!1;let r=e.num!==void 0&&e.num!==``?String(e.num):``,i=t&&r?r:n,a=i.toLowerCase(),o=H.findIndex(e=>e.searchValue.toLowerCase()===a),s=!1;return o>=0?(H.splice(o,1),s=!1):(H.unshift({searchValue:i,word:n,numStr:r,savedAt:Date.now()}),s=!0),xe(),Ue(),s}function we(e){let t=e.trim().toLowerCase();H=H.filter(e=>e.searchValue.trim().toLowerCase()!==t),xe(),Ue(),Ie()}var Te=null,Ee=!1,W=null,G=null,De=null,Oe=null,ke=null,Ae=!1,je=null,Me=null,Ne=null,Pe=null;function Fe(){if(Ae||!G||!Te||!Te.word)return;let e=String(Te.word).trim(),t=Te.num!==void 0&&Te.num!==``?String(Te.num):``,n=Se(Ee&&t?t:e),r=G.querySelector(`i`),i=G.querySelector(`.liquid-btn-label`);r&&(r.className=n?`fa-solid fa-star`:`fa-regular fa-star`,r.style.color=n?`#fbbf24`:`#ffffff`,r.style.opacity=``,r.style.filter=n?`drop-shadow(0 1px 2px rgba(15, 23, 42, 0.95)) drop-shadow(0 0 6px rgba(251, 191, 36, 0.65))`:``),i&&(i.textContent=`登録`,i.style.color=n?`#fde68a`:`#f8fafc`),G.classList.toggle(`is-active-star`,n)}function Ie(){document.querySelectorAll(`.entry-bookmark-btn`).forEach(e=>{Re(e,Se(e.dataset.searchValue||``))}),Fe()}function Le(e,t){Te=e,Ee=t,W&&(je&&je(),Me&&Me(),Ne&&Ne(),De&&De.classList.remove(`is-playing-audio`),!e||!e.word?(Oe&&Oe(),W.style.opacity=`0`,W.style.pointerEvents=`none`,W.style.transform=`translate3d(0, 20px, 0) scale(0.9)`):(Oe&&Oe(),ke&&ke(),Fe(),W.style.opacity=`1`,W.style.pointerEvents=`auto`,W.style.transform=`translate3d(0, 0, 0) scale(1)`))}function Re(e,t){e.innerHTML=t?`<i class="fa-solid fa-star" style="color: #fbbf24;"></i><span>保存済</span>`:`<i class="fa-regular fa-star" style="color: #94a3b8;"></i><span>単語帳</span>`,Object.assign(e.style,{backgroundColor:t?`rgba(251, 191, 36, 0.14)`:`rgba(30, 41, 59, 0.8)`,borderColor:t?`rgba(251, 191, 36, 0.5)`:`#334155`,color:t?`#fde68a`:`#cbd5e1`})}function ze(e,t,n){let r=e.querySelector(`.head`);if(!r||!t.word)return;let i=String(t.word).trim(),a=t.num!==void 0&&t.num!==``?String(t.num):``,o=n&&a?a:i;Object.assign(r.style,{display:`flex`,justifyContent:`space-between`,alignItems:`center`,gap:`12px`,flexWrap:`wrap`});let s=r.textContent||``;r.textContent=``;let c=document.createElement(`span`);c.textContent=s,r.appendChild(c);let l=document.createElement(`button`);l.type=`button`,l.className=`entry-bookmark-btn`,l.dataset.searchValue=o,Object.assign(l.style,{display:`inline-flex`,alignItems:`center`,gap:`6px`,padding:`6px 12px`,fontSize:`13px`,fontWeight:`600`,borderRadius:`8px`,border:`1px solid #334155`,cursor:`pointer`,flexShrink:`0`,transition:`all 0.2s ease`}),Re(l,Se(o)),l.addEventListener(`click`,e=>{e.preventDefault(),e.stopPropagation();let r=Ce(t,n);Re(l,r),Fe()}),r.appendChild(l)}function Be(e,t,n){let r=e.trim(),i=/^[0-9]+$/.test(r),a;if(i){let e=parseInt(r,10);a=(n.idioms||[]).find(t=>Number(t.num)===e)||(n.words||[]).find(t=>Number(t.num)===e)}else a=(n.words||[]).find(e=>e.word&&String(e.word).toLowerCase()===r.toLowerCase())||(n.idioms||[]).find(e=>e.word&&String(e.word).toLowerCase()===r.toLowerCase());if(!a&&t){let e=t.trim().toLowerCase();a=(n.words||[]).find(t=>t.word&&String(t.word).toLowerCase()===e)||(n.idioms||[]).find(t=>t.word&&String(t.word).toLowerCase()===e)}let o=String(a?.word||t).trim(),s=a?.num!==void 0&&a?.num!==``?String(a.num):``,c=[],l=[];if(a){let e=re(o.toLowerCase(),n.words||[]),t=Object.keys(a).filter(e=>e!==`num`&&e!==`word`&&e!==`partOfSpeech`&&!/^h\d+/i.test(e)&&!e.startsWith(`related`)&&!/^tag\d+/i.test(e)&&!/^p\d+/i.test(e)&&typeof a[e]==`string`&&String(a[e]).trim()!==``),r=e=>{let t=e.replace(/<[^>]+>/g,``).replace(/^[\s【]+|[\s】]+$/g,``).trim();t&&t.split(/\s*[,，、]\s*/).map(e=>e.trim()).filter(Boolean).forEach(e=>{c.includes(e)||c.push(e)})};t.forEach(t=>{let n=String(a[t]).replace(/<\/span>(\r?\n)?<span class="ml">/g,`</b></span>$1<span class="ml">`),i=[...n.matchAll(/<span class="w">([\s\S]*?)<\/span>/g)];if(i.forEach(e=>{let t=e[1].replace(/<[^>]+>/g,``).replace(/^[\s【]+|[\s】]+$/g,``).trim();if(!t)return;let n=t.search(/[：:]/);r(n>=0?t.slice(n+1):t.replace(/^\d+\s*\.\s*/,``))}),i.length===0){let e=n.replace(/<span class="ml">[\s\S]*/g,``);[...e.matchAll(/<b>\s*【([\s\S]*?)】\s*(?:<\/b>)?/g),...e.matchAll(/【([^】]+)】/g)].forEach(e=>{let t=e[1].replace(/<[^>]+>/g,``).trim();if(!t)return;let n=t.search(/[：:]/);r(n>=0?t.slice(n+1):t.replace(/^\d+\s*\.\s*/,``))})}let o=e(n),s=document.createElement(`div`);s.innerHTML=o,s.querySelectorAll(`.sample_image, img`).forEach(e=>{let t=e.nextElementSibling;t&&t.tagName===`BR`&&t.remove(),e.remove()}),Array.from(s.querySelectorAll(`.ml`)).filter(e=>!e.parentElement?.closest(`.ml`)).forEach(e=>{let t=e.innerHTML.trim();t&&l.push(t)})})}if(c.length===0&&a){let e=(String(a.i2||a.i1||``).split(/<span class="ml">/)[0]||``).replace(/<[^>]+>/g,``).replace(/^[\s【]+|[\s】]+$/g,``).trim();if(e){let t=e.search(/[：:]/);(t>=0?e.slice(t+1):e.replace(/^\d+\s*\.\s*/,``)).split(/\s*[,，、]\s*/).map(e=>e.trim()).filter(Boolean).forEach(e=>c.push(e))}}return{searchValue:r,word:o,numStr:s,meanings:c,mlHtml:l.join(`<br><br>`)}}var Ve=null,He=null,K=H.length;function Ue(){let e=H.length;Ve&&(Ve.textContent=String(e),Ve.style.display=e>0?`inline-flex`:`none`),He&&(He.textContent=e>99?`99+`:String(e),He.style.display=e>0?`inline-flex`:`none`,e>K&&(He.classList.remove(`is-pop`),He.offsetWidth,He.classList.add(`is-pop`))),K=e}function We(e,t,n,r){let i=document.querySelector(`.search-container`);if(!i||!i.parentElement)return;let a=document.getElementById(`siteHeader`);a&&a.remove();let o=document.getElementById(`openBookmarkModalBtn`);o&&o.remove();let s=document.createElement(`header`);s.id=`siteHeader`,s.className=`site-header`,Object.assign(s.style,{width:`95%`,maxWidth:`960px`,margin:`0 auto`,padding:`14px 0 6px 0`,display:`flex`,justifyContent:`space-between`,alignItems:`center`,gap:`12px`,boxSizing:`border-box`,cursor:`pointer`,userSelect:`none`});let c=document.createElement(`div`);c.className=`site-header-brand`,Object.assign(c.style,{display:`inline-flex`,alignItems:`center`,gap:`10px`,minWidth:`0`,transition:`opacity 0.2s ease`});let l=document.createElement(`span`);Object.assign(l.style,{width:`32px`,height:`32px`,borderRadius:`8px`,background:`linear-gradient(135deg, rgba(0, 180, 204, 0.22) 0%, rgba(0, 143, 161, 0.1) 100%)`,border:`1px solid rgba(0, 180, 204, 0.4)`,display:`inline-flex`,alignItems:`center`,justifyContent:`center`,flexShrink:`0`});let u=document.createElement(`i`);u.className=`fa-solid fa-book-open`,u.style.color=`#00b4cc`,u.style.fontSize=`14px`,l.appendChild(u);let d=document.createElement(`div`);Object.assign(d.style,{display:`flex`,flexDirection:`column`,minWidth:`0`});let f=document.createElement(`span`);f.textContent=`単語学習 サポート`,Object.assign(f.style,{fontSize:`17px`,fontWeight:`800`,color:`#f8fafc`,letterSpacing:`0.03em`,lineHeight:`1.2`,whiteSpace:`nowrap`,overflow:`hidden`,textOverflow:`ellipsis`});let p=document.createElement(`span`);p.textContent=`語源・コアイメージ`,Object.assign(p.style,{fontSize:`11px`,color:`#94a3b8`,lineHeight:`1.2`,marginTop:`4px`}),d.appendChild(f),d.appendChild(p),c.appendChild(l),c.appendChild(d);let m=document.createElement(`button`);m.type=`button`,m.id=`openBookmarkModalBtn`,m.title=`マイ単語帳・フラッシュカード復習`,Object.assign(m.style,{padding:`9px 14px`,flex:`0 0 auto`,fontSize:`14px`,border:`1px solid #334155`,backgroundColor:`#1e293b`,color:`#f8fafc`,borderRadius:`9px`,cursor:`pointer`,display:`inline-flex`,alignItems:`center`,gap:`7px`,fontWeight:`700`,transition:`all 0.2s ease`});let h=document.createElement(`i`);h.className=`fa-solid fa-star`,h.style.color=`#fbbf24`;let g=document.createElement(`span`);if(g.textContent=`単語帳`,Ve=document.createElement(`span`),Object.assign(Ve.style,{backgroundColor:`#00b4cc`,color:`#ffffff`,fontSize:`11px`,fontWeight:`700`,padding:`1px 6px`,borderRadius:`999px`,minWidth:`18px`,height:`18px`,alignItems:`center`,justifyContent:`center`,lineHeight:`1`}),m.appendChild(h),m.appendChild(g),m.appendChild(Ve),Ue(),m.addEventListener(`mouseenter`,()=>{m.style.borderColor=`#00b4cc`,m.style.backgroundColor=`#0f172a`}),m.addEventListener(`mouseleave`,()=>{m.style.borderColor=`#334155`,m.style.backgroundColor=`#1e293b`}),m.addEventListener(`click`,r=>{r.preventDefault(),r.stopPropagation(),Ge(e,t,n)}),s.addEventListener(`mouseenter`,e=>{m.contains(e.target)||(c.style.opacity=`0.82`)}),s.addEventListener(`mouseleave`,()=>{c.style.opacity=`1`}),s.addEventListener(`click`,e=>{m.contains(e.target)||(e.preventDefault(),r())}),s.appendChild(c),s.appendChild(m),i.parentElement.insertBefore(s,i),Object.assign(i.style,{position:`relative`,top:`auto`}),!document.getElementById(`liquid-glass-svg-defs`)){let e=document.createElementNS(`http://www.w3.org/2000/svg`,`svg`);e.id=`liquid-glass-svg-defs`,Object.assign(e.style,{position:`fixed`,width:`0`,height:`0`,pointerEvents:`none`,opacity:`0`});let t=(e,t,n,r)=>{let i=document.createElement(`canvas`);i.width=e,i.height=t;let a=i.getContext(`2d`);if(!a)return``;let o=a.createImageData(e,t),s=o.data,c=e/2,l=t/2,u=Math.min(c,l),d=Math.max(0,c-u);for(let i=0;i<t;i++)for(let t=0;t<e;t++){let a=t+.5-c,o=i+.5-l,f=(a-Math.max(-d,Math.min(d,a)))/u,p=o/u,m=Math.min(1,Math.hypot(f,p)),h=0,g=0;if(m>1e-4){let e=.22*m+.78*m**+n;h=-(f/m)*e,g=-(p/m)*e}h-=a/c*r;let _=(i*e+t)*4;s[_]=Math.round(128+Math.max(-1,Math.min(1,h))*127),s[_+1]=Math.round(128+Math.max(-1,Math.min(1,g))*127),s[_+2]=128,s[_+3]=255}return a.putImageData(o,0,0),i.toDataURL(`image/png`)};e.innerHTML=`
             <defs>
-                <filter id="liquid-glass-lens" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB">
-                    <feImage href="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22320%22%20height%3D%2280%22%20viewBox%3D%220%200%20320%2080%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2254%25%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22rgb(128%2C128%2C128)%22%2F%3E%3Cstop%20offset%3D%2268%25%22%20stop-color%3D%22rgb(138%2C118%2C128)%22%2F%3E%3Cstop%20offset%3D%2290%25%22%20stop-color%3D%22rgb(215%2C40%2C128)%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22rgb(255%2C0%2C128)%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22320%22%20height%3D%2280%22%20rx%3D%2240%22%20fill%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E" result="lensMap" preserveAspectRatio="none" />
-                    <feTurbulence type="fractalNoise" baseFrequency="0.018 0.045" numOctaves="2" seed="3" result="waveNoise" />
-                    <feBlend mode="overlay" in="lensMap" in2="waveNoise" result="combinedMap" />
-                    <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="softBg" />
-                    <feDisplacementMap in="softBg" in2="combinedMap" scale="22" xChannelSelector="R" yChannelSelector="G" result="refracted" />
-                    <feColorMatrix in="refracted" type="saturate" values="1.45" />
+                <filter id="liquid-glass-lens" x="-18%" y="-18%" width="136%" height="136%" color-interpolation-filters="sRGB">
+                    <feImage href="${t(320,80,2.8,.12)}" result="dockMap" preserveAspectRatio="none" />
+                    <feGaussianBlur in="SourceGraphic" stdDeviation="0.55" result="softBg" />
+                    <feDisplacementMap in="softBg" in2="dockMap" scale="32" xChannelSelector="R" yChannelSelector="G" result="refracted" />
+                    <feColorMatrix in="refracted" type="saturate" values="1.55" />
+                </filter>
+                <filter id="liquid-glass-lens-drop" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
+                    <feImage href="${t(160,160,2.4,.08)}" result="dropMap" preserveAspectRatio="none" />
+                    <feGaussianBlur in="SourceGraphic" stdDeviation="0.35" result="softBg" />
+                    <feDisplacementMap in="softBg" in2="dropMap" scale="28" xChannelSelector="R" yChannelSelector="G" result="refracted" />
+                    <feColorMatrix in="refracted" type="saturate" values="1.65" />
                 </filter>
             </defs>
         `,document.body.appendChild(e)}if(!document.getElementById(`liquid-glass-dock-style`)){let e=document.createElement(`style`);e.id=`liquid-glass-dock-style`,e.textContent=`
@@ -287,18 +291,20 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 box-sizing: border-box;
                 border-radius: 9999px;
                 background:
-                    radial-gradient(115% 115% at 30% 18%, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.04) 48%, rgba(255, 255, 255, 0.01) 100%),
-                    rgba(255, 255, 255, 0.03);
-                backdrop-filter: url(#liquid-glass-lens) blur(1.2px) saturate(145%) brightness(1.03) contrast(1.04);
-                -webkit-backdrop-filter: blur(2px) saturate(145%) brightness(1.03) contrast(1.04);
-                border: 1px solid rgba(255, 255, 255, 0.32);
+                    radial-gradient(62% 46% at 32% 18%, rgba(255, 255, 255, 0.62) 0%, rgba(255, 255, 255, 0.14) 45%, rgba(255, 255, 255, 0) 100%),
+                    radial-gradient(85% 60% at 54% 92%, rgba(224, 242, 254, 0.34) 0%, rgba(125, 211, 252, 0.08) 46%, rgba(255, 255, 255, 0) 100%),
+                    rgba(255, 255, 255, 0.02);
+                backdrop-filter: url(#liquid-glass-lens-drop) blur(0.3px) saturate(165%) brightness(1.06) contrast(1.06);
+                -webkit-backdrop-filter: blur(1.2px) saturate(175%) brightness(1.06) contrast(1.06);
+                border: 1px solid rgba(255, 255, 255, 0.52);
                 box-shadow:
-                    0 8px 20px rgba(0, 0, 0, 0.18),
-                    0 1px 4px rgba(0, 0, 0, 0.12),
-                    inset 0 1.5px 2px rgba(255, 255, 255, 0.78),
-                    inset 0 -1.5px 2px rgba(255, 255, 255, 0.22),
-                    inset 1.5px 0 4px rgba(255, 255, 255, 0.18),
-                    inset -1.5px 0 4px rgba(186, 230, 253, 0.18);
+                    0 12px 24px rgba(0, 0, 0, 0.30),
+                    0 2px 6px rgba(0, 0, 0, 0.18),
+                    inset 0 2px 3px rgba(255, 255, 255, 0.94),
+                    inset 0 -3px 6px rgba(186, 230, 253, 0.42),
+                    inset 2px 0 4px rgba(255, 255, 255, 0.28),
+                    inset -2px 0 4px rgba(255, 255, 255, 0.24),
+                    inset 0 0 12px rgba(255, 255, 255, 0.08);
                 overflow: hidden;
                 opacity: 0;
                 pointer-events: none;
@@ -320,20 +326,21 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 gap: clamp(4px, 1.4vw, 12px);
                 padding: clamp(5px, 1vw, 7px) clamp(7px, 1.6vw, 14px) clamp(5px, 1vw, 7px) clamp(6px, 1.3vw, 10px);
                 background:
-                    radial-gradient(120% 140% at 50% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(15, 23, 42, 0.18) 55%, rgba(15, 23, 42, 0.30) 100%),
-                    rgba(15, 23, 42, 0.24);
-                backdrop-filter: url(#liquid-glass-lens) blur(4px) saturate(190%) brightness(0.92) contrast(1.08);
-                -webkit-backdrop-filter: blur(6px) saturate(200%) brightness(0.92) contrast(1.08);
-                border: 1px solid rgba(255, 255, 255, 0.42);
+                    radial-gradient(120% 85% at 50% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.03) 46%, rgba(255, 255, 255, 0) 100%),
+                    radial-gradient(100% 70% at 50% 100%, rgba(224, 242, 254, 0.22) 0%, rgba(125, 211, 252, 0.06) 44%, rgba(255, 255, 255, 0) 100%),
+                    rgba(255, 255, 255, 0.03);
+                backdrop-filter: url(#liquid-glass-lens) blur(0.5px) saturate(165%) brightness(1.04) contrast(1.06);
+                -webkit-backdrop-filter: blur(1.8px) saturate(180%) brightness(1.04) contrast(1.06);
+                border: 1px solid rgba(255, 255, 255, 0.52);
                 box-shadow:
-                    0 16px 36px rgba(0, 0, 0, 0.40),
-                    0 2px 8px rgba(0, 0, 0, 0.24),
-                    0 0 0 1px rgba(15, 23, 42, 0.25),
-                    inset 0 2px 2px rgba(255, 255, 255, 0.80),
-                    inset 0 -2px 3px rgba(255, 255, 255, 0.32),
-                    inset 3px 0 6px rgba(56, 189, 248, 0.22),
-                    inset -3px 0 6px rgba(255, 255, 255, 0.26),
-                    inset 0 0 18px rgba(15, 23, 42, 0.18);
+                    0 16px 34px rgba(0, 0, 0, 0.34),
+                    0 4px 10px rgba(0, 0, 0, 0.20),
+                    0 0 0 0.5px rgba(15, 23, 42, 0.22),
+                    inset 0 2px 3px rgba(255, 255, 255, 0.92),
+                    inset 0 -3px 6px rgba(186, 230, 253, 0.36),
+                    inset 3px 0 6px rgba(255, 255, 255, 0.28),
+                    inset -3px 0 6px rgba(224, 242, 254, 0.28),
+                    inset 0 0 14px rgba(255, 255, 255, 0.06);
             }
             .liquid-glass-dock.is-dock-right.is-expanded {
                 flex-direction: row-reverse;
@@ -342,24 +349,50 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
             .liquid-glass-dock::before {
                 content: "";
                 position: absolute;
-                inset: 2px 9px auto 9px;
-                height: 36%;
+                z-index: 0;
+                inset: 2px 18% auto 18%;
+                height: 30%;
                 border-radius: 9999px;
                 background: linear-gradient(
                     180deg,
-                    rgba(255, 255, 255, 0.34) 0%,
-                    rgba(255, 255, 255, 0.04) 65%,
+                    rgba(255, 255, 255, 0.72) 0%,
+                    rgba(255, 255, 255, 0.14) 55%,
+                    rgba(255, 255, 255, 0) 100%
+                );
+                pointer-events: none;
+            }
+            .liquid-glass-dock::after {
+                content: "";
+                position: absolute;
+                z-index: 0;
+                inset: auto 14% 2px 14%;
+                height: 24%;
+                border-radius: 9999px;
+                background: radial-gradient(
+                    ellipse at 50% 100%,
+                    rgba(224, 242, 254, 0.52) 0%,
+                    rgba(125, 211, 252, 0.14) 55%,
                     rgba(255, 255, 255, 0) 100%
                 );
                 pointer-events: none;
             }
             .liquid-glass-dock.is-expanded::before {
-                inset: 1px 10px auto 10px;
-                height: 42%;
+                inset: 1.5px 16px auto 16px;
+                height: 28%;
                 background: linear-gradient(
                     180deg,
-                    rgba(255, 255, 255, 0.42) 0%,
-                    rgba(255, 255, 255, 0.06) 65%,
+                    rgba(255, 255, 255, 0.56) 0%,
+                    rgba(255, 255, 255, 0.08) 55%,
+                    rgba(255, 255, 255, 0) 100%
+                );
+            }
+            .liquid-glass-dock.is-expanded::after {
+                inset: auto 22px 1.5px 22px;
+                height: 22%;
+                background: radial-gradient(
+                    ellipse at 50% 100%,
+                    rgba(224, 242, 254, 0.42) 0%,
+                    rgba(125, 211, 252, 0.10) 60%,
                     rgba(255, 255, 255, 0) 100%
                 );
             }
@@ -382,9 +415,10 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 justify-content: center;
                 cursor: grab;
                 flex-shrink: 0;
+                overflow: hidden;
                 touch-action: none;
                 -webkit-tap-highlight-color: transparent;
-                transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease;
+                transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
             }
             .liquid-glass-dock.is-dragging .liquid-dock-toggle-btn {
                 cursor: grabbing;
@@ -394,12 +428,14 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 transform: scale(0.92);
             }
             .liquid-dock-toggle-btn i {
+                position: relative;
+                z-index: 1;
                 font-size: clamp(15px, 2.5vw, 18px);
                 line-height: 1;
-                color: rgba(255, 255, 255, 0.88);
+                color: #ffffff;
                 filter:
-                    drop-shadow(0 0 1.5px rgba(15, 23, 42, 0.72))
-                    drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
+                    drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
+                    drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
                 transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
             }
             .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn {
@@ -407,14 +443,34 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 height: clamp(38px, 6.4vw, 52px);
                 cursor: pointer;
                 touch-action: manipulation;
-                border: 1px solid rgba(255, 255, 255, 0.34);
+                border: 1px solid rgba(255, 255, 255, 0.50);
                 background:
-                    radial-gradient(100% 120% at 50% 0%, rgba(255, 255, 255, 0.24) 0%, rgba(15, 23, 42, 0.18) 100%),
-                    rgba(15, 23, 42, 0.22);
+                    radial-gradient(80% 55% at 38% 12%, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.06) 52%, rgba(255, 255, 255, 0) 100%),
+                    radial-gradient(90% 55% at 50% 96%, rgba(224, 242, 254, 0.26) 0%, rgba(255, 255, 255, 0) 68%),
+                    rgba(255, 255, 255, 0.03);
+                backdrop-filter: url(#liquid-glass-lens-drop) blur(0.35px) saturate(165%) brightness(1.05) contrast(1.06);
+                -webkit-backdrop-filter: blur(1.2px) saturate(175%) brightness(1.05) contrast(1.06);
                 box-shadow:
-                    0 4px 10px rgba(0, 0, 0, 0.20),
-                    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.78),
-                    inset 0 -1.5px 2px rgba(255, 255, 255, 0.24);
+                    0 5px 12px rgba(0, 0, 0, 0.22),
+                    inset 0 1.5px 2px rgba(255, 255, 255, 0.92),
+                    inset 0 -2px 4px rgba(186, 230, 253, 0.36),
+                    inset 1.5px 0 3px rgba(255, 255, 255, 0.22),
+                    inset -1.5px 0 3px rgba(255, 255, 255, 0.20);
+            }
+            .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn::before {
+                content: "";
+                position: absolute;
+                z-index: 0;
+                inset: 1.5px 6px auto 6px;
+                height: 32%;
+                border-radius: 9999px;
+                background: linear-gradient(
+                    180deg,
+                    rgba(255, 255, 255, 0.65) 0%,
+                    rgba(255, 255, 255, 0.08) 65%,
+                    rgba(255, 255, 255, 0) 100%
+                );
+                pointer-events: none;
             }
             .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn i {
                 font-size: clamp(13.5px, 2.2vw, 18px);
@@ -424,6 +480,8 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                     drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
             }
             .liquid-dock-actions {
+                position: relative;
+                z-index: 1;
                 display: none;
                 align-items: center;
                 justify-content: space-between;
@@ -442,18 +500,20 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 padding: clamp(3px, 0.7vw, 6px) clamp(4px, 1.2vw, 14px);
                 border-radius: 9999px;
                 touch-action: manipulation;
-                border: 1px solid rgba(255, 255, 255, 0.38);
+                border: 1px solid rgba(255, 255, 255, 0.54);
                 background:
-                    radial-gradient(100% 120% at 50% 0%, rgba(255, 255, 255, 0.26) 0%, rgba(15, 23, 42, 0.16) 62%, rgba(15, 23, 42, 0.28) 100%),
-                    rgba(15, 23, 42, 0.20);
+                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.44) 0%, rgba(255, 255, 255, 0.08) 48%, rgba(255, 255, 255, 0) 100%),
+                    radial-gradient(92% 55% at 50% 98%, rgba(224, 242, 254, 0.30) 0%, rgba(125, 211, 252, 0.08) 48%, rgba(255, 255, 255, 0) 100%),
+                    rgba(255, 255, 255, 0.03);
                 box-shadow:
-                    0 4px 12px rgba(0, 0, 0, 0.22),
-                    0 0 0 1px rgba(15, 23, 42, 0.20),
-                    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.82),
-                    inset 0 -1.5px 2px rgba(255, 255, 255, 0.28),
-                    inset 0 0 10px rgba(15, 23, 42, 0.14);
-                backdrop-filter: blur(2.5px) saturate(180%) brightness(0.94);
-                -webkit-backdrop-filter: blur(3.5px) saturate(190%) brightness(0.94);
+                    0 6px 14px rgba(0, 0, 0, 0.24),
+                    0 1px 3px rgba(0, 0, 0, 0.16),
+                    inset 0 2px 2.5px rgba(255, 255, 255, 0.94),
+                    inset 0 -2.5px 5px rgba(186, 230, 253, 0.40),
+                    inset 2px 0 4px rgba(255, 255, 255, 0.26),
+                    inset -2px 0 4px rgba(255, 255, 255, 0.22);
+                backdrop-filter: url(#liquid-glass-lens-drop) blur(0.35px) saturate(170%) brightness(1.06) contrast(1.06);
+                -webkit-backdrop-filter: blur(1.4px) saturate(180%) brightness(1.06) contrast(1.06);
                 color: #ffffff;
                 display: inline-flex;
                 flex-direction: column;
@@ -468,41 +528,71 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
             .liquid-glass-btn::before {
                 content: "";
                 position: absolute;
-                inset: 1px 6px auto 6px;
-                height: 45%;
+                z-index: 0;
+                inset: 1.5px 10% auto 10%;
+                height: 34%;
                 border-radius: 9999px;
                 background: linear-gradient(
                     180deg,
-                    rgba(255, 255, 255, 0.45) 0%,
-                    rgba(255, 255, 255, 0.04) 100%
+                    rgba(255, 255, 255, 0.68) 0%,
+                    rgba(255, 255, 255, 0.10) 62%,
+                    rgba(255, 255, 255, 0) 100%
+                );
+                pointer-events: none;
+            }
+            .liquid-glass-btn::after {
+                content: "";
+                position: absolute;
+                z-index: 0;
+                inset: auto 16% 1.5px 16%;
+                height: 24%;
+                border-radius: 9999px;
+                background: radial-gradient(
+                    ellipse at 50% 100%,
+                    rgba(224, 242, 254, 0.54) 0%,
+                    rgba(125, 211, 252, 0.14) 58%,
+                    rgba(255, 255, 255, 0) 100%
                 );
                 pointer-events: none;
             }
             .liquid-glass-btn:hover {
                 transform: translateY(-2px) scale(1.03);
-                border-color: rgba(255, 255, 255, 0.65);
+                border-color: rgba(255, 255, 255, 0.80);
                 background:
-                    radial-gradient(100% 120% at 50% 0%, rgba(255, 255, 255, 0.34) 0%, rgba(15, 23, 42, 0.18) 65%, rgba(56, 189, 248, 0.22) 100%),
-                    rgba(15, 23, 42, 0.24);
+                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.12) 48%, rgba(255, 255, 255, 0) 100%),
+                    radial-gradient(92% 58% at 50% 98%, rgba(186, 230, 253, 0.44) 0%, rgba(56, 189, 248, 0.14) 50%, rgba(255, 255, 255, 0) 100%),
+                    rgba(255, 255, 255, 0.06);
                 box-shadow:
-                    0 8px 18px rgba(0, 0, 0, 0.28),
-                    inset 0 2px 2px rgba(255, 255, 255, 0.92),
-                    inset 0 -2px 3px rgba(56, 189, 248, 0.38);
+                    0 10px 20px rgba(0, 0, 0, 0.28),
+                    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+                    inset 0 -3px 6px rgba(125, 211, 252, 0.52),
+                    inset 2px 0 4px rgba(255, 255, 255, 0.32),
+                    inset -2px 0 4px rgba(255, 255, 255, 0.28);
             }
             .liquid-glass-btn:active {
                 transform: scale(0.93);
             }
             .liquid-glass-btn.is-active-star {
-                border-color: rgba(251, 191, 36, 0.72);
+                border-color: rgba(253, 224, 71, 0.80);
                 background:
-                    radial-gradient(100% 120% at 50% 0%, rgba(251, 191, 36, 0.32) 0%, rgba(15, 23, 42, 0.22) 65%, rgba(251, 191, 36, 0.20) 100%),
-                    rgba(15, 23, 42, 0.26);
+                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.46) 0%, rgba(251, 191, 36, 0.14) 52%, rgba(255, 255, 255, 0) 100%),
+                    radial-gradient(92% 58% at 50% 98%, rgba(253, 230, 138, 0.42) 0%, rgba(251, 191, 36, 0.14) 54%, rgba(255, 255, 255, 0) 100%),
+                    rgba(251, 191, 36, 0.06);
+                box-shadow:
+                    0 6px 16px rgba(245, 158, 11, 0.26),
+                    inset 0 2px 2.5px rgba(255, 255, 255, 0.95),
+                    inset 0 -2.5px 5px rgba(253, 224, 71, 0.48);
             }
             .liquid-glass-btn.is-active-search {
-                border-color: rgba(56, 189, 248, 0.85);
+                border-color: rgba(125, 211, 252, 0.88);
                 background:
-                    radial-gradient(100% 120% at 50% 0%, rgba(56, 189, 248, 0.38) 0%, rgba(15, 23, 42, 0.22) 65%, rgba(0, 180, 204, 0.28) 100%),
-                    rgba(15, 23, 42, 0.28);
+                    radial-gradient(76% 52% at 36% 12%, rgba(255, 255, 255, 0.48) 0%, rgba(56, 189, 248, 0.16) 52%, rgba(255, 255, 255, 0) 100%),
+                    radial-gradient(92% 58% at 50% 98%, rgba(186, 230, 253, 0.46) 0%, rgba(0, 180, 204, 0.18) 54%, rgba(255, 255, 255, 0) 100%),
+                    rgba(56, 189, 248, 0.08);
+                box-shadow:
+                    0 6px 16px rgba(14, 165, 233, 0.30),
+                    inset 0 2px 2.5px rgba(255, 255, 255, 0.96),
+                    inset 0 -2.5px 5px rgba(125, 211, 252, 0.54);
             }
             .liquid-glass-btn i {
                 position: relative;
@@ -511,8 +601,8 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 line-height: 1;
                 color: #ffffff;
                 filter:
-                    drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
-                    drop-shadow(0 1px 4px rgba(0, 0, 0, 0.85));
+                    drop-shadow(0 0 2.5px rgba(15, 23, 42, 0.98))
+                    drop-shadow(0 1px 4px rgba(0, 0, 0, 0.92));
                 transition: transform 0.2s ease, color 0.2s ease;
             }
             .liquid-glass-btn .liquid-btn-label {
@@ -524,9 +614,9 @@ function e(){let e=document.createElement(`div`);e.className=`entry`;let t=docum
                 line-height: 1;
                 color: #ffffff;
                 text-shadow:
-                    0 0 2px rgba(15, 23, 42, 0.98),
-                    0 1px 3px rgba(0, 0, 0, 0.90),
-                    0 0 6px rgba(15, 23, 42, 0.75);
+                    0 0 2.5px rgba(15, 23, 42, 0.98),
+                    0 1px 3px rgba(0, 0, 0, 0.95),
+                    0 0 7px rgba(15, 23, 42, 0.85);
                 white-space: nowrap;
             }
             /* 登録ボタンの☆点灯ポップ・上昇回転＆花火パーティクル */
