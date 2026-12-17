@@ -3620,11 +3620,18 @@ function openBookmarkModal(
     let deck: FlashcardData[] = [];
     let currentCardIndex = 0;
     let isCardFlipped = false;
+    let hasShownSwipeHint = false;
+    let swipeHintInitialDelay = originEl ? 920 : 420;
     let toggleCardFlip: (() => void) | null = null;
     let navigateCard: ((dir: "prev" | "next") => void) | null = null;
     let cancelModalWarp: (() => void) | null = null;
+    let cancelSwipeHint: ((markAsShown?: boolean) => void) | null = null;
 
     const closeModal = (): void => {
+        if (cancelSwipeHint) {
+            cancelSwipeHint(false);
+            cancelSwipeHint = null;
+        }
         if (cancelModalWarp) {
             cancelModalWarp();
             cancelModalWarp = null;
@@ -4037,6 +4044,10 @@ function openBookmarkModal(
 
     // フラッシュカード演習タブの描画
     const renderCardView = (): void => {
+        if (cancelSwipeHint) {
+            cancelSwipeHint(false);
+            cancelSwipeHint = null;
+        }
         styleTab(listTabBtn, false);
         styleTab(cardTabBtn, true);
         bodyArea.innerHTML = "";
@@ -4472,6 +4483,116 @@ function openBookmarkModal(
                     transform: rotateY(180deg) translateZ(1px);
                     -webkit-transform: rotateY(180deg) translateZ(1px);
                 }
+                /* ① 初回カード限定：スワイプ軌跡＆ハンド */
+                .flashcard-swipe-hint-layer {
+                    position: absolute;
+                    inset: 0;
+                    z-index: 20;
+                    pointer-events: none;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: flex-end;
+                    padding-bottom: clamp(14px, 4.5vw, 24px);
+                    box-sizing: border-box;
+                }
+                .flashcard-swipe-stage {
+                    position: relative;
+                    width: min(220px, 76%);
+                    height: 68px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                .flashcard-swipe-trail-svg {
+                    position: absolute;
+                    inset: 0;
+                    width: 100%;
+                    height: 100%;
+                    overflow: visible;
+                }
+                .flashcard-swipe-hand {
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    width: 34px;
+                    height: 34px;
+                    margin-left: -17px;
+                    margin-top: -17px;
+                    border-radius: 9999px;
+                    background: radial-gradient(circle, rgba(56, 189, 248, 0.34) 0%, rgba(15, 23, 42, 0.72) 72%);
+                    border: 1.5px solid rgba(125, 211, 252, 0.85);
+                    box-shadow:
+                        0 4px 14px rgba(0, 0, 0, 0.55),
+                        0 0 14px rgba(56, 189, 248, 0.65);
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+                    color: #f0f9ff;
+                    font-size: 16px;
+                    opacity: 0;
+                    will-change: transform, opacity;
+                }
+                .flashcard-swipe-hand i {
+                    filter: drop-shadow(0 1px 3px rgba(15, 23, 42, 0.95));
+                }
+                .flashcard-swipe-hint-pill {
+                    margin-top: 2px;
+                    padding: 4px 12px;
+                    border-radius: 9999px;
+                    background-color: rgba(15, 23, 42, 0.84);
+                    border: 1px solid rgba(56, 189, 248, 0.55);
+                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+                    color: #bae6fd;
+                    font-size: 11px;
+                    font-weight: 700;
+                    letter-spacing: 0.04em;
+                    white-space: nowrap;
+                    opacity: 0;
+                    will-change: transform, opacity;
+                }
+                /* ② シャッフル：ファン・スプレッド＆回収用カード */
+                .flashcard-fan-dummy {
+                    position: absolute;
+                    left: 50%;
+                    top: 50%;
+                    border-radius: 12px;
+                    background:
+                        radial-gradient(120% 90% at 50% 0%, rgba(56, 189, 248, 0.24) 0%, rgba(15, 23, 42, 0.95) 70%),
+                        linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+                    border: 1.5px solid rgba(56, 189, 248, 0.72);
+                    box-shadow:
+                        0 10px 24px rgba(0, 0, 0, 0.48),
+                        inset 0 1px 1.5px rgba(255, 255, 255, 0.28);
+                    box-sizing: border-box;
+                    pointer-events: none;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    gap: 8px;
+                    overflow: hidden;
+                    will-change: transform, opacity;
+                }
+                .flashcard-fan-dummy::before {
+                    content: "";
+                    position: absolute;
+                    inset: 10px;
+                    border-radius: 8px;
+                    border: 1px solid rgba(125, 211, 252, 0.26);
+                    pointer-events: none;
+                }
+                .flashcard-fan-dummy-line {
+                    width: 48%;
+                    height: 6px;
+                    border-radius: 9999px;
+                    background-color: rgba(148, 163, 184, 0.32);
+                }
+                .flashcard-fan-dummy-line.is-accent {
+                    width: 34%;
+                    height: 7px;
+                    background-color: rgba(56, 189, 248, 0.55);
+                }
             `;
             document.head.appendChild(styleEl);
         }
@@ -4652,6 +4773,10 @@ function openBookmarkModal(
 
             let localFlipped = initialFlipped;
             const performFlip = (): void => {
+                if (cancelSwipeHint) {
+                    cancelSwipeHint(true);
+                    cancelSwipeHint = null;
+                }
                 localFlipped = !localFlipped;
                 isCardFlipped = localFlipped;
                 cardFlipInner.classList.toggle("is-flipped", localFlipped);
@@ -4704,11 +4829,20 @@ function openBookmarkModal(
 
         let slideTimer: ReturnType<typeof setTimeout> | null = null;
         let outgoingCardEls: HTMLElement[] = [];
+        let activeCardAnims: Animation[] = [];
 
         const clearPendingCardAnimations = (): void => {
+            if (cancelSwipeHint) {
+                cancelSwipeHint(true);
+                cancelSwipeHint = null;
+            }
             if (slideTimer) {
                 clearTimeout(slideTimer);
                 slideTimer = null;
+            }
+            if (activeCardAnims.length > 0) {
+                activeCardAnims.forEach(a => a.cancel());
+                activeCardAnims = [];
             }
             if (outgoingCardEls.length > 0) {
                 outgoingCardEls.forEach(el => el.remove());
@@ -4800,6 +4934,10 @@ function openBookmarkModal(
         cardViewport.addEventListener(
             "touchstart",
             (e: TouchEvent) => {
+                if (cancelSwipeHint) {
+                    cancelSwipeHint(true);
+                    cancelSwipeHint = null;
+                }
                 if (deck.length === 0 || e.touches.length !== 1) {
                     isTouchTracking = false;
                     return;
@@ -4885,7 +5023,7 @@ function openBookmarkModal(
             finishSwipe(true);
         });
 
-        // シャッフル押下時にカード束が左右に弾かれて新しい先頭カードが中央へ滑り込む演出
+        // ② シャッフル押下時：カード束が扇状に展開・交差シャッフルされて回収され、新しい先頭カードが着地する演出
         triggerShuffleAnimation = (): void => {
             if (deck.length === 0) return;
 
@@ -4895,63 +5033,375 @@ function openBookmarkModal(
             oldCardEl.style.pointerEvents = "none";
             oldCardEl.style.zIndex = "2";
 
-            // 背後のカード束を表現するダミーカード
-            const ghostCardEl = document.createElement("div");
-            Object.assign(ghostCardEl.style, {
-                position: "absolute",
-                inset: "0",
-                width: "100%",
-                height: "100%",
-                boxSizing: "border-box",
-                borderRadius: "12px",
-                backgroundColor: "#1e293b",
-                border: "2px solid #00b4cc",
-                boxShadow: "0 12px 28px rgba(0, 0, 0, 0.45)",
-                pointerEvents: "none",
-                zIndex: "1",
-                transform: "translate3d(0, 0, 0) scale(0.95)",
-                opacity: "0.85"
-            });
-            cardViewport.appendChild(ghostCardEl);
-
             const newCardObj = buildCardElement(currentCardIndex, false);
             const newCardEl = newCardObj.element;
             activeCardObj = newCardObj;
             toggleCardFlip = newCardObj.flip;
 
-            newCardEl.style.transition = "none";
-            newCardEl.style.zIndex = "3";
+            if (typeof newCardEl.animate !== "function") {
+                oldCardEl.remove();
+                cardViewport.appendChild(newCardEl);
+                return;
+            }
+
+            const vw = cardViewport.clientWidth || 320;
+            const vh = cardViewport.clientHeight || 340;
+            const fanCount = 7;
+            const fanMid = (fanCount - 1) / 2;
+            const fanCardWidth = Math.round(Math.min(vw * 0.54, 210));
+            const fanCardHeight = Math.round(Math.min(vh * 0.70, 248));
+            const fanSpreadX = Math.min(vw * 0.078, 32);
+            const fanMaxAngle = 32;
+            const TOTAL_DURATION = 780;
+
+            outgoingCardEls = [oldCardEl];
+
+            // 旧カードを中央のカード束サイズへ素早く畳んで退場させる
+            const oldAnim = oldCardEl.animate(
+                [
+                    { transform: "translate3d(0, 0, 0) scale(1) rotateZ(0deg)", opacity: 1 },
+                    { transform: "translate3d(0, 6px, 0) scale(0.66) rotateZ(-3deg)", opacity: 0 }
+                ],
+                {
+                    duration: 180,
+                    easing: "cubic-bezier(0.32, 0, 0.67, 0)",
+                    fill: "forwards"
+                }
+            );
+            activeCardAnims.push(oldAnim);
+
+            // 7枚のカード束を扇状に広げて交差シャッフルし、中央へ一斉回収
+            for (let i = 0; i < fanCount; i++) {
+                const rel = i - fanMid;
+                const absRel = Math.abs(rel);
+                const openAngle = (rel / fanMid) * fanMaxAngle;
+                const openX = rel * fanSpreadX;
+                const openY = absRel * 5 - 8;
+
+                // 展開後に左右のカード同士を交差させてリアルに混ぜる
+                const swapRel = -rel * 0.82;
+                const swapAngle = (swapRel / fanMid) * (fanMaxAngle * 0.88);
+                const swapX = swapRel * fanSpreadX * 0.92;
+                const swapY = (i % 2 === 0 ? -12 : 8) + absRel * 2;
+
+                const dummy = document.createElement("div");
+                dummy.className = "flashcard-fan-dummy";
+                Object.assign(dummy.style, {
+                    width: `${fanCardWidth}px`,
+                    height: `${fanCardHeight}px`,
+                    marginLeft: `${-Math.round(fanCardWidth / 2)}px`,
+                    marginTop: `${-Math.round(fanCardHeight / 2)}px`,
+                    transformOrigin: "50% 114%",
+                    zIndex: String(10 + i),
+                    opacity: "0"
+                });
+
+                const line1 = document.createElement("div");
+                line1.className = "flashcard-fan-dummy-line is-accent";
+                const line2 = document.createElement("div");
+                line2.className = "flashcard-fan-dummy-line";
+                dummy.appendChild(line1);
+                dummy.appendChild(line2);
+
+                cardViewport.appendChild(dummy);
+                outgoingCardEls.push(dummy);
+
+                const fanAnim = dummy.animate(
+                    [
+                        {
+                            transform: "translate3d(0, 8px, 0) rotateZ(0deg) scale(0.92)",
+                            opacity: 0
+                        },
+                        {
+                            transform: "translate3d(0, 4px, 0) rotateZ(0deg) scale(0.96)",
+                            opacity: 0.95,
+                            offset: 0.12
+                        },
+                        {
+                            transform: `translate3d(${openX.toFixed(1)}px, ${openY.toFixed(1)}px, 0) rotateZ(${openAngle.toFixed(1)}deg) scale(1)`,
+                            opacity: 1,
+                            offset: 0.36
+                        },
+                        {
+                            transform: `translate3d(${swapX.toFixed(1)}px, ${swapY.toFixed(1)}px, 0) rotateZ(${swapAngle.toFixed(1)}deg) scale(0.98)`,
+                            opacity: 1,
+                            offset: 0.62
+                        },
+                        {
+                            transform: "translate3d(0, 2px, 0) rotateZ(0deg) scale(0.94)",
+                            opacity: 0.95,
+                            offset: 0.80
+                        },
+                        {
+                            transform: "translate3d(0, 0, 0) rotateZ(0deg) scale(1.04)",
+                            opacity: 0
+                        }
+                    ],
+                    {
+                        duration: 620,
+                        delay: 45 + absRel * 14,
+                        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                        fill: "forwards"
+                    }
+                );
+                activeCardAnims.push(fanAnim);
+            }
+
+            // 回収の終盤に新しい先頭カードが束からフルサイズへ立ち上がって着地
+            newCardEl.style.zIndex = "30";
             newCardEl.style.opacity = "0";
-            newCardEl.style.transform = "translate3d(34%, 14px, 0) scale(0.86) rotateZ(6deg)";
             cardViewport.appendChild(newCardEl);
 
-            outgoingCardEls = [oldCardEl, ghostCardEl];
-
-            void newCardEl.offsetWidth;
-
-            oldCardEl.style.transition = "transform 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease";
-            oldCardEl.style.transform = "translate3d(-38%, -10px, 0) scale(0.86) rotateZ(-7deg)";
-            oldCardEl.style.opacity = "0";
-
-            ghostCardEl.style.transition = "transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.36s ease";
-            ghostCardEl.style.transform = "translate3d(38%, -12px, 0) scale(0.86) rotateZ(7deg)";
-            ghostCardEl.style.opacity = "0";
-
-            newCardEl.style.transition = "transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.26s ease";
-            newCardEl.style.transform = "translate3d(0, 0, 0) scale(1) rotateZ(0deg)";
-            newCardEl.style.opacity = "1";
+            const newAnim = newCardEl.animate(
+                [
+                    {
+                        transform: "translate3d(0, 6px, 0) scale(0.74) rotateZ(-2.5deg)",
+                        opacity: 0
+                    },
+                    {
+                        transform: "translate3d(0, -3px, 0) scale(1.02) rotateZ(0.6deg)",
+                        opacity: 1,
+                        offset: 0.68
+                    },
+                    {
+                        transform: "translate3d(0, 0, 0) scale(1) rotateZ(0deg)",
+                        opacity: 1
+                    }
+                ],
+                {
+                    duration: 280,
+                    delay: 500,
+                    easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                    fill: "forwards"
+                }
+            );
+            activeCardAnims.push(newAnim);
 
             slideTimer = setTimeout(() => {
                 slideTimer = null;
-                oldCardEl.remove();
-                ghostCardEl.remove();
+                activeCardAnims.forEach(a => a.cancel());
+                activeCardAnims = [];
+                outgoingCardEls.forEach(el => el.remove());
                 outgoingCardEls = [];
                 newCardEl.style.transition = "";
                 newCardEl.style.transform = "";
                 newCardEl.style.opacity = "";
                 newCardEl.style.zIndex = "";
-            }, 430);
+            }, TOTAL_DURATION + 30);
         };
+
+        // ① 最初のカードにのみ、少し間をあけて「スワイプ軌跡＆ハンド」のスライドヒントを1回表示
+        if (currentCardIndex === 0 && !hasShownSwipeHint && !isCardFlipped && deck.length > 0) {
+            const delayMs = swipeHintInitialDelay;
+            swipeHintInitialDelay = 420;
+
+            let hintStartTimer: ReturnType<typeof setTimeout> | null = null;
+            let hintLayerEl: HTMLElement | null = null;
+            let hintAnims: Animation[] = [];
+
+            const stopSwipeHint = (markAsShown = true): void => {
+                if (hintStartTimer) {
+                    clearTimeout(hintStartTimer);
+                    hintStartTimer = null;
+                }
+                if (hintAnims.length > 0) {
+                    hintAnims.forEach(a => a.cancel());
+                    hintAnims = [];
+                }
+                if (hintLayerEl) {
+                    hintLayerEl.remove();
+                    hintLayerEl = null;
+                }
+                if (markAsShown) {
+                    hasShownSwipeHint = true;
+                }
+            };
+
+            cancelSwipeHint = stopSwipeHint;
+
+            hintStartTimer = setTimeout(() => {
+                hintStartTimer = null;
+                if (
+                    hasShownSwipeHint ||
+                    currentCardIndex !== 0 ||
+                    isCardFlipped ||
+                    !cardViewport.isConnected ||
+                    !activeCardObj.element.isConnected ||
+                    typeof activeCardObj.element.animate !== "function"
+                ) {
+                    return;
+                }
+
+                hasShownSwipeHint = true;
+
+                const layer = document.createElement("div");
+                layer.className = "flashcard-swipe-hint-layer";
+                layer.setAttribute("aria-hidden", "true");
+
+                const stage = document.createElement("div");
+                stage.className = "flashcard-swipe-stage";
+
+                const svgNs = "http://www.w3.org/2000/svg";
+                const trailSvg = document.createElementNS(svgNs, "svg");
+                trailSvg.setAttribute("class", "flashcard-swipe-trail-svg");
+                trailSvg.setAttribute("viewBox", "0 0 220 68");
+                trailSvg.innerHTML = `
+                    <defs>
+                        <linearGradient id="fcSwipeLeftGrad" x1="100%" y1="0%" x2="0%" y2="0%">
+                            <stop offset="0%" stop-color="rgba(56, 189, 248, 0.1)" />
+                            <stop offset="55%" stop-color="rgba(56, 189, 248, 0.85)" />
+                            <stop offset="100%" stop-color="rgba(224, 242, 254, 1)" />
+                        </linearGradient>
+                        <linearGradient id="fcSwipeRightGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="rgba(56, 189, 248, 0.1)" />
+                            <stop offset="55%" stop-color="rgba(56, 189, 248, 0.85)" />
+                            <stop offset="100%" stop-color="rgba(224, 242, 254, 1)" />
+                        </linearGradient>
+                    </defs>
+                    <path class="fc-trail-left" d="M 176 42 Q 110 12 44 42" fill="none" stroke="url(#fcSwipeLeftGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="165" stroke-dashoffset="165" opacity="0" />
+                    <path class="fc-arrow-left" d="M 52 34 L 42 42 L 54 46" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0" />
+                    <path class="fc-trail-right" d="M 50 44 Q 110 20 170 44" fill="none" stroke="url(#fcSwipeRightGrad)" stroke-width="3" stroke-linecap="round" stroke-dasharray="155" stroke-dashoffset="155" opacity="0" />
+                    <path class="fc-arrow-right" d="M 160 36 L 172 44 L 159 48" fill="none" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0" />
+                `;
+
+                const handBadge = document.createElement("div");
+                handBadge.className = "flashcard-swipe-hand";
+                const handIcon = document.createElement("i");
+                handIcon.className = "fa-regular fa-hand-pointer";
+                handBadge.appendChild(handIcon);
+
+                const hintPill = document.createElement("div");
+                hintPill.className = "flashcard-swipe-hint-pill";
+                hintPill.textContent = "← 左右にスワイプで切替 →";
+
+                stage.appendChild(trailSvg);
+                stage.appendChild(handBadge);
+                layer.appendChild(stage);
+                layer.appendChild(hintPill);
+                cardViewport.appendChild(layer);
+                hintLayerEl = layer;
+
+                const HINT_DURATION = 1680;
+                const cardEl = activeCardObj.element;
+
+                // 1枚目のカード本体もハンドのスワイプに合わせて左右に軽く揺らす
+                const cardNudgeAnim = cardEl.animate(
+                    [
+                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)" },
+                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.14 },
+                        { transform: "translate3d(-34px, 0, 0) rotateZ(-1.4deg)", offset: 0.38 },
+                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.54 },
+                        { transform: "translate3d(26px, 0, 0) rotateZ(1.1deg)", offset: 0.76 },
+                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)", offset: 0.90 },
+                        { transform: "translate3d(0, 0, 0) rotateZ(0deg)" }
+                    ],
+                    {
+                        duration: HINT_DURATION,
+                        easing: "cubic-bezier(0.22, 1, 0.36, 1)"
+                    }
+                );
+                hintAnims.push(cardNudgeAnim);
+
+                const handAnim = handBadge.animate(
+                    [
+                        { transform: "translate3d(66px, 8px, 0) scale(0.75) rotate(6deg)", opacity: 0 },
+                        { transform: "translate3d(66px, 8px, 0) scale(1) rotate(0deg)", opacity: 1, offset: 0.12 },
+                        { transform: "translate3d(0px, -11px, 0) scale(0.95) rotate(-10deg)", opacity: 1, offset: 0.26 },
+                        { transform: "translate3d(-66px, 8px, 0) scale(0.92) rotate(-14deg)", opacity: 1, offset: 0.40 },
+                        { transform: "translate3d(-58px, 10px, 0) scale(0.96) rotate(-6deg)", opacity: 1, offset: 0.52 },
+                        { transform: "translate3d(0px, -7px, 0) scale(0.95) rotate(8deg)", opacity: 1, offset: 0.65 },
+                        { transform: "translate3d(58px, 10px, 0) scale(0.94) rotate(12deg)", opacity: 1, offset: 0.78 },
+                        { transform: "translate3d(58px, 10px, 0) scale(0.84) rotate(8deg)", opacity: 0 }
+                    ],
+                    {
+                        duration: HINT_DURATION,
+                        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                        fill: "forwards"
+                    }
+                );
+                hintAnims.push(handAnim);
+
+                const trailLeft = trailSvg.querySelector<SVGPathElement>(".fc-trail-left");
+                const arrowLeft = trailSvg.querySelector<SVGPathElement>(".fc-arrow-left");
+                const trailRight = trailSvg.querySelector<SVGPathElement>(".fc-trail-right");
+                const arrowRight = trailSvg.querySelector<SVGPathElement>(".fc-arrow-right");
+
+                if (trailLeft) {
+                    hintAnims.push(
+                        trailLeft.animate(
+                            [
+                                { strokeDashoffset: 165, opacity: 0 },
+                                { strokeDashoffset: 165, opacity: 0.9, offset: 0.12 },
+                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.40 },
+                                { strokeDashoffset: 0, opacity: 0, offset: 0.56 },
+                                { strokeDashoffset: 0, opacity: 0 }
+                            ],
+                            { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
+                        )
+                    );
+                }
+                if (arrowLeft) {
+                    hintAnims.push(
+                        arrowLeft.animate(
+                            [
+                                { opacity: 0 },
+                                { opacity: 0, offset: 0.32 },
+                                { opacity: 1, offset: 0.40 },
+                                { opacity: 0, offset: 0.56 },
+                                { opacity: 0 }
+                            ],
+                            { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
+                        )
+                    );
+                }
+                if (trailRight) {
+                    hintAnims.push(
+                        trailRight.animate(
+                            [
+                                { strokeDashoffset: 155, opacity: 0 },
+                                { strokeDashoffset: 155, opacity: 0, offset: 0.50 },
+                                { strokeDashoffset: 155, opacity: 0.9, offset: 0.52 },
+                                { strokeDashoffset: 0, opacity: 0.95, offset: 0.78 },
+                                { strokeDashoffset: 0, opacity: 0 }
+                            ],
+                            { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
+                        )
+                    );
+                }
+                if (arrowRight) {
+                    hintAnims.push(
+                        arrowRight.animate(
+                            [
+                                { opacity: 0 },
+                                { opacity: 0, offset: 0.70 },
+                                { opacity: 1, offset: 0.78 },
+                                { opacity: 0 }
+                            ],
+                            { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
+                        )
+                    );
+                }
+
+                hintAnims.push(
+                    hintPill.animate(
+                        [
+                            { transform: "translate3d(0, 6px, 0)", opacity: 0 },
+                            { transform: "translate3d(0, 0, 0)", opacity: 1, offset: 0.14 },
+                            { transform: "translate3d(0, 0, 0)", opacity: 1, offset: 0.84 },
+                            { transform: "translate3d(0, -4px, 0)", opacity: 0 }
+                        ],
+                        { duration: HINT_DURATION, easing: "ease-out", fill: "forwards" }
+                    )
+                );
+
+                handAnim.onfinish = () => {
+                    if (cancelSwipeHint === stopSwipeHint) {
+                        cancelSwipeHint = null;
+                    }
+                    stopSwipeHint(true);
+                };
+            }, delayMs);
+        }
 
         // ①・② 下部ナビゲーションボタン（prev / 辞書ページへ / next・折り返し防止）
         const navBar = document.createElement("div");
@@ -5070,10 +5520,19 @@ function openBookmarkModal(
     window.addEventListener("keydown", handleModalKeydown);
 
     listTabBtn.addEventListener("click", () => {
+        if (cancelSwipeHint) {
+            cancelSwipeHint(false);
+            cancelSwipeHint = null;
+        }
         activeTab = "list";
         renderListView();
     });
     cardTabBtn.addEventListener("click", () => {
+        if (cancelSwipeHint) {
+            cancelSwipeHint(false);
+            cancelSwipeHint = null;
+        }
+        swipeHintInitialDelay = 420;
         activeTab = "card";
         rebuildDeck();
         renderCardView();
