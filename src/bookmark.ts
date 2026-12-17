@@ -18,7 +18,457 @@ interface FlashcardData {
 }
 
 const BOOKMARK_STORAGE_KEY = "word_bookmarks_v1";
+const SWIPE_HINT_SHOWN_STORAGE_KEY = "flashcard_swipe_hint_shown_v1";
+let swipeHintShownInMemory = false;
+let isStorageNoticeDismissed = false;
 let bookmarks: BookmarkItem[] = [];
+
+// Safari / iOS・iPadOSブラウザなど、7日間未利用でlocalStorageが自動消去される環境かを判定
+// （ホーム画面に追加したスタンドアロン／PWA起動時は対象外のため除外）
+function isAutoClearingStorageBrowser(): boolean {
+    try {
+        const isStandalone =
+            (typeof window.matchMedia === "function" &&
+                window.matchMedia("(display-mode: standalone)").matches) ||
+            (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+        if (isStandalone) return false;
+
+        const ua = navigator.userAgent || "";
+        const isIOSDevice = /(iPhone|iPod|iPad)/i.test(ua);
+        const isIPadOSDesktopUA =
+            /Macintosh/i.test(ua) && typeof navigator.maxTouchPoints === "number" && navigator.maxTouchPoints > 1;
+        const isMacSafari =
+            /Macintosh/i.test(ua) &&
+            /Safari/i.test(ua) &&
+            !/(Chrome|CriOS|Chromium|Edg|OPR|Firefox|FxiOS)/i.test(ua);
+
+        return isIOSDevice || isIPadOSDesktopUA || isMacSafari;
+    } catch {
+        return false;
+    }
+}
+
+function hasShownSwipeHintEver(): boolean {
+    if (swipeHintShownInMemory) return true;
+    try {
+        if (localStorage.getItem(SWIPE_HINT_SHOWN_STORAGE_KEY) === "1") {
+            swipeHintShownInMemory = true;
+            return true;
+        }
+    } catch {
+        // ストレージ利用不可時はメモリ上の判定のみ使用
+    }
+    return false;
+}
+
+function markSwipeHintShown(): void {
+    swipeHintShownInMemory = true;
+    try {
+        localStorage.setItem(SWIPE_HINT_SHOWN_STORAGE_KEY, "1");
+    } catch {
+        // ストレージ上限・利用不可時はメモリ上のみ保持
+    }
+}
+
+const BOOKMARK_HASH_PREFIX = "#bm=";
+
+function buildBookmarkShareUrl(): string {
+    const baseUrl = window.location.href.split("#")[0];
+    const encodedList = bookmarks
+        .map(b => b.searchValue.trim())
+        .filter(Boolean)
+        .map(v => encodeURIComponent(v))
+        .join(",");
+    return `${baseUrl}${BOOKMARK_HASH_PREFIX}${encodedList}`;
+}
+
+function parseBookmarkValuesFromHash(): string[] | null {
+    const hash = window.location.hash || "";
+    if (!hash.startsWith(BOOKMARK_HASH_PREFIX)) return null;
+
+    const rawPayload = hash.slice(BOOKMARK_HASH_PREFIX.length).trim();
+    if (!rawPayload) return [];
+
+    const seen = new Set<string>();
+    const values: string[] = [];
+
+    rawPayload.split(",").forEach(part => {
+        if (!part) return;
+        let decoded = part;
+        try {
+            decoded = decodeURIComponent(part);
+        } catch {
+            decoded = part;
+        }
+        const cleaned = decoded.trim();
+        if (!cleaned) return;
+        const key = cleaned.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        values.push(cleaned);
+    });
+
+    return values;
+}
+
+function clearBookmarkHashFromUrl(): void {
+    if (!window.location.hash.startsWith(BOOKMARK_HASH_PREFIX)) return;
+    try {
+        const cleanUrl = window.location.href.split("#")[0];
+        window.history.replaceState(null, "", cleanUrl);
+    } catch {
+        // history API 非対応環境では何もしない
+    }
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // フォールバックへ進む
+        }
+    }
+
+    try {
+        const textarea = document.createElement("textarea");
+        textarea.value = text;
+        textarea.setAttribute("readonly", "");
+        Object.assign(textarea.style, {
+            position: "fixed",
+            top: "-9999px",
+            left: "-9999px",
+            opacity: "0"
+        });
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        textarea.setSelectionRange(0, text.length);
+        const copied = document.execCommand("copy");
+        textarea.remove();
+        if (copied) return true;
+    } catch {
+        // フォールバック失敗
+    }
+
+    return false;
+}
+
+function showBookmarkToast(message: string): void {
+    const existing = document.getElementById("bookmark-share-toast");
+    if (existing) existing.remove();
+
+    const toast = document.createElement("div");
+    toast.id = "bookmark-share-toast";
+    toast.textContent = message;
+    Object.assign(toast.style, {
+        position: "fixed",
+        top: "max(18px, env(safe-area-inset-top, 18px))",
+        left: "50%",
+        transform: "translate3d(-50%, -10px, 0)",
+        zIndex: "10005",
+        padding: "10px 16px",
+        borderRadius: "999px",
+        backgroundColor: "rgba(15, 23, 42, 0.94)",
+        border: "1px solid rgba(56, 189, 248, 0.65)",
+        boxShadow: "0 10px 28px rgba(0, 0, 0, 0.55)",
+        color: "#e0f2fe",
+        fontSize: "13px",
+        fontWeight: "700",
+        whiteSpace: "nowrap",
+        maxWidth: "calc(100vw - 32px)",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        pointerEvents: "none",
+        opacity: "0",
+        transition: "opacity 0.22s ease, transform 0.22s ease"
+    });
+    document.body.appendChild(toast);
+
+    requestAnimationFrame(() => {
+        toast.style.opacity = "1";
+        toast.style.transform = "translate3d(-50%, 0, 0)";
+    });
+
+    setTimeout(() => {
+        toast.style.opacity = "0";
+        toast.style.transform = "translate3d(-50%, -10px, 0)";
+        setTimeout(() => {
+            toast.remove();
+        }, 240);
+    }, 2600);
+}
+
+function resolveBookmarkItemFromValue(
+    rawValue: string,
+    data: DictionaryData,
+    savedAt: number
+): BookmarkItem {
+    const cleanVal = rawValue.trim();
+    const isNum = /^[0-9]+$/.test(cleanVal);
+
+    let entry: DictionaryEntry | undefined;
+    if (isNum) {
+        const num = parseInt(cleanVal, 10);
+        entry =
+            (data.idioms || []).find(item => Number(item.num) === num) ||
+            (data.words || []).find(item => Number(item.num) === num);
+    } else {
+        const lower = cleanVal.toLowerCase();
+        entry =
+            (data.words || []).find(
+                item => item.word && String(item.word).toLowerCase() === lower
+            ) ||
+            (data.idioms || []).find(
+                item => item.word && String(item.word).toLowerCase() === lower
+            );
+    }
+
+    if (entry && entry.word) {
+        const word = String(entry.word).trim();
+        const numStr = entry.num !== undefined && entry.num !== "" ? String(entry.num) : "";
+        const searchValue = isNum && numStr ? numStr : word;
+        return { searchValue, word, numStr, savedAt };
+    }
+
+    return {
+        searchValue: cleanVal,
+        word: cleanVal,
+        numStr: isNum ? cleanVal : "",
+        savedAt
+    };
+}
+
+function openBookmarkUrlImportDialog(values: string[], data: DictionaryData): void {
+    const existing = document.getElementById("bookmark-url-import-overlay");
+    if (existing) existing.remove();
+
+    const now = Date.now();
+    const resolvedItems = values.map((val, idx) =>
+        resolveBookmarkItemFromValue(val, data, now - idx)
+    );
+
+    const existingKeys = new Set(bookmarks.map(b => b.searchValue.trim().toLowerCase()));
+    const newItems = resolvedItems.filter(
+        item => !existingKeys.has(item.searchValue.trim().toLowerCase())
+    );
+    const duplicateCount = resolvedItems.length - newItems.length;
+
+    const overlay = document.createElement("div");
+    overlay.id = "bookmark-url-import-overlay";
+    Object.assign(overlay.style, {
+        position: "fixed",
+        inset: "0",
+        backgroundColor: "rgba(2, 6, 23, 0.76)",
+        backdropFilter: "blur(4px)",
+        webkitBackdropFilter: "blur(4px)",
+        zIndex: "10002",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        padding: "16px",
+        boxSizing: "border-box"
+    });
+
+    const box = document.createElement("div");
+    Object.assign(box.style, {
+        width: "100%",
+        maxWidth: "380px",
+        backgroundColor: "#0f172a",
+        border: "1px solid #334155",
+        borderRadius: "12px",
+        boxShadow: "0 18px 40px rgba(0, 0, 0, 0.72)",
+        padding: "clamp(16px, 4.5vw, 22px)",
+        boxSizing: "border-box",
+        display: "flex",
+        flexDirection: "column",
+        gap: "12px",
+        textAlign: "center",
+        color: "#f8fafc"
+    });
+
+    const titleRow = document.createElement("div");
+    Object.assign(titleRow.style, {
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "8px",
+        fontSize: "clamp(15px, 4.2vw, 17px)",
+        fontWeight: "700",
+        color: "#38bdf8"
+    });
+
+    const linkIcon = document.createElement("i");
+    linkIcon.className = "fa-solid fa-link";
+    const titleText = document.createElement("span");
+    titleText.textContent = "単語帳の復元";
+    titleRow.appendChild(linkIcon);
+    titleRow.appendChild(titleText);
+
+    const descText = document.createElement("div");
+    Object.assign(descText.style, {
+        fontSize: "clamp(12px, 3.4vw, 13.5px)",
+        lineHeight: "1.6",
+        color: "#cbd5e1"
+    });
+
+    if (newItems.length > 0) {
+        const dupNote =
+            duplicateCount > 0
+                ? `<div style="margin-top: 4px; font-size: 12px; color: #94a3b8;">※すでに登録済みの ${duplicateCount} 件はスキップされます</div>`
+                : "";
+        descText.innerHTML = `引き継ぎURLから <span style="color: #38bdf8; font-weight: 700;">${newItems.length}</span> 件の単語を単語帳に追加しますか？${dupNote}`;
+    } else {
+        descText.innerHTML = `引き継ぎURLの <span style="color: #38bdf8; font-weight: 700;">${resolvedItems.length}</span> 件は、すべて現在の単語帳に登録済みです。`;
+    }
+
+    box.appendChild(titleRow);
+    box.appendChild(descText);
+
+    if (newItems.length > 0) {
+        const previewWrap = document.createElement("div");
+        Object.assign(previewWrap.style, {
+            padding: "8px 10px",
+            borderRadius: "8px",
+            backgroundColor: "#1e293b",
+            border: "1px solid #334155",
+            fontSize: "12px",
+            lineHeight: "1.5",
+            color: "#e2e8f0",
+            textAlign: "left",
+            maxHeight: "84px",
+            overflowY: "auto",
+            wordBreak: "break-word"
+        });
+        const previewLabels = newItems
+            .slice(0, 8)
+            .map(item => (item.numStr ? `${item.numStr}. ${item.word}` : item.word));
+        const suffix = newItems.length > 8 ? ` ほか ${newItems.length - 8} 件` : "";
+        previewWrap.textContent = previewLabels.join(" / ") + suffix;
+        box.appendChild(previewWrap);
+    }
+
+    const btnRow = document.createElement("div");
+    Object.assign(btnRow.style, {
+        display: "flex",
+        gap: "10px",
+        marginTop: "4px"
+    });
+
+    const closeDialog = (): void => {
+        clearBookmarkHashFromUrl();
+        overlay.remove();
+    };
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.textContent = newItems.length > 0 ? "キャンセル" : "閉じる";
+    Object.assign(cancelBtn.style, {
+        flex: "1 1 0",
+        padding: "9px 12px",
+        fontSize: "clamp(12px, 3.4vw, 13px)",
+        fontWeight: "600",
+        backgroundColor: "#1e293b",
+        color: "#cbd5e1",
+        border: "1px solid #475569",
+        borderRadius: "8px",
+        cursor: "pointer",
+        transition: "background-color 0.15s ease, color 0.15s ease"
+    });
+    cancelBtn.addEventListener("mouseenter", () => {
+        cancelBtn.style.backgroundColor = "#334155";
+        cancelBtn.style.color = "#ffffff";
+    });
+    cancelBtn.addEventListener("mouseleave", () => {
+        cancelBtn.style.backgroundColor = "#1e293b";
+        cancelBtn.style.color = "#cbd5e1";
+    });
+    cancelBtn.addEventListener("click", (ev: MouseEvent) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeDialog();
+    });
+
+    btnRow.appendChild(cancelBtn);
+
+    if (newItems.length > 0) {
+        const importBtn = document.createElement("button");
+        importBtn.type = "button";
+        importBtn.textContent = "復元する";
+        Object.assign(importBtn.style, {
+            flex: "1 1 0",
+            padding: "9px 12px",
+            fontSize: "clamp(12px, 3.4vw, 13px)",
+            fontWeight: "700",
+            backgroundColor: "rgba(0, 180, 204, 0.24)",
+            color: "#7dd3fc",
+            border: "1px solid rgba(56, 189, 248, 0.65)",
+            borderRadius: "8px",
+            cursor: "pointer",
+            transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+        });
+        importBtn.addEventListener("mouseenter", () => {
+            importBtn.style.backgroundColor = "rgba(0, 180, 204, 0.40)";
+            importBtn.style.borderColor = "#38bdf8";
+            importBtn.style.color = "#ffffff";
+        });
+        importBtn.addEventListener("mouseleave", () => {
+            importBtn.style.backgroundColor = "rgba(0, 180, 204, 0.24)";
+            importBtn.style.borderColor = "rgba(56, 189, 248, 0.65)";
+            importBtn.style.color = "#7dd3fc";
+        });
+        importBtn.addEventListener("click", (ev: MouseEvent) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            bookmarks = [...newItems, ...bookmarks];
+            saveBookmarksToStorage();
+            updateNavBadge();
+            syncPageBookmarkButtons();
+            closeDialog();
+            showBookmarkToast(`${newItems.length} 件の単語を単語帳に復元しました`);
+        });
+        btnRow.appendChild(importBtn);
+    }
+
+    overlay.addEventListener("click", (ev: MouseEvent) => {
+        if (ev.target === overlay) {
+            closeDialog();
+        }
+    });
+
+    box.appendChild(btnRow);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+}
+
+function checkBookmarkUrlImport(getData: () => DictionaryData): void {
+    const values = parseBookmarkValuesFromHash();
+    if (!values) return;
+    if (values.length === 0) {
+        clearBookmarkHashFromUrl();
+        return;
+    }
+
+    let attempts = 0;
+    const maxAttempts = 25;
+
+    const tryOpen = (): void => {
+        const data = getData();
+        const hasLoadedData =
+            (Array.isArray(data.words) && data.words.length > 0) ||
+            (Array.isArray(data.idioms) && data.idioms.length > 0);
+
+        if (hasLoadedData || attempts >= maxAttempts) {
+            openBookmarkUrlImportDialog(values, data);
+            return;
+        }
+        attempts++;
+        setTimeout(tryOpen, 200);
+    };
+
+    tryOpen();
+}
 
 try {
     const raw = JSON.parse(localStorage.getItem(BOOKMARK_STORAGE_KEY) || "[]");
@@ -420,11 +870,25 @@ function buildFlashcardData(
 }
 
 let navBadgeEl: HTMLElement | null = null;
+let dockBookmarkBadgeEl: HTMLElement | null = null;
+let prevDockBadgeCount = bookmarks.length;
 
 function updateNavBadge(): void {
-    if (!navBadgeEl) return;
-    navBadgeEl.textContent = String(bookmarks.length);
-    navBadgeEl.style.display = bookmarks.length > 0 ? "inline-flex" : "none";
+    const count = bookmarks.length;
+    if (navBadgeEl) {
+        navBadgeEl.textContent = String(count);
+        navBadgeEl.style.display = count > 0 ? "inline-flex" : "none";
+    }
+    if (dockBookmarkBadgeEl) {
+        dockBookmarkBadgeEl.textContent = count > 99 ? "99+" : String(count);
+        dockBookmarkBadgeEl.style.display = count > 0 ? "inline-flex" : "none";
+        if (count > prevDockBadgeCount) {
+            dockBookmarkBadgeEl.classList.remove("is-pop");
+            void dockBookmarkBadgeEl.offsetWidth;
+            dockBookmarkBadgeEl.classList.add("is-pop");
+        }
+    }
+    prevDockBadgeCount = count;
 }
 
 export function initBookmarkSystem(
@@ -1100,7 +1564,37 @@ export function initBookmarkSystem(
                 pointer-events: none;
                 will-change: transform, opacity;
             }
-            /* テストボタン（3Dカード・ワープ展開） */
+            /* ドック内「単語帳」ボタンの件数バッジ */
+            .liquid-dock-badge {
+                position: absolute;
+                top: 3px;
+                right: 5px;
+                z-index: 2;
+                min-width: 15px;
+                height: 15px;
+                padding: 0 4px;
+                border-radius: 9999px;
+                background: linear-gradient(135deg, #38bdf8 0%, #00a4b7 100%);
+                border: 1px solid rgba(255, 255, 255, 0.72);
+                box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+                color: #ffffff;
+                font-size: 9px;
+                font-weight: 800;
+                line-height: 1;
+                align-items: center;
+                justify-content: center;
+                box-sizing: border-box;
+                pointer-events: none;
+            }
+            .liquid-dock-badge.is-pop {
+                animation: liquidDockBadgePop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+            }
+            @keyframes liquidDockBadgePop {
+                0% { transform: scale(0.65); }
+                55% { transform: scale(1.28); }
+                100% { transform: scale(1); }
+            }
+            /* テスト・単語帳ボタン（3Dカード・ワープ展開） */
             .liquid-glass-btn.is-test-warping {
                 border-color: rgba(56, 189, 248, 0.9);
                 background:
@@ -1438,51 +1932,60 @@ export function initBookmarkSystem(
             }
             @media (max-width: 480px) {
                 .liquid-glass-dock {
-                    left: max(12px, env(safe-area-inset-left, 12px));
+                    left: max(10px, env(safe-area-inset-left, 10px));
                     width: 46px;
                     height: 46px;
                 }
                 .liquid-glass-dock.is-dock-right {
                     left: auto;
-                    right: max(12px, env(safe-area-inset-right, 12px));
+                    right: max(10px, env(safe-area-inset-right, 10px));
                 }
                 .liquid-glass-dock.is-expanded {
-                    height: 56px;
-                    max-width: calc(100vw - max(12px, env(safe-area-inset-left, 12px)) - 10px);
-                    gap: 6px;
-                    padding: 5px 9px 5px 7px;
+                    height: 54px;
+                    max-width: calc(100vw - max(10px, env(safe-area-inset-left, 10px)) - 10px);
+                    gap: 5px;
+                    padding: 5px 7px 5px 6px;
                 }
                 .liquid-glass-dock.is-dock-right.is-expanded {
-                    max-width: calc(100vw - max(12px, env(safe-area-inset-right, 12px)) - 10px);
-                    padding: 5px 7px 5px 9px;
+                    max-width: calc(100vw - max(10px, env(safe-area-inset-right, 10px)) - 10px);
+                    padding: 5px 6px 5px 7px;
                 }
                 .liquid-dock-toggle-btn i {
                     font-size: 16px;
                 }
                 .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn {
-                    width: 38px;
-                    height: 44px;
+                    width: 34px;
+                    height: 42px;
                 }
                 .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn i {
-                    font-size: 15px;
-                }
-                .liquid-dock-actions {
-                    gap: 6px;
-                }
-                .liquid-glass-btn {
-                    min-width: 52px;
-                    height: 44px;
-                    padding: 4px 8px;
-                }
-                .liquid-glass-btn i {
                     font-size: 14px;
                 }
+                .liquid-dock-actions {
+                    gap: 4px;
+                }
+                .liquid-glass-btn {
+                    min-width: 46px;
+                    height: 42px;
+                    padding: 4px 6px;
+                    gap: 3px;
+                }
+                .liquid-glass-btn i {
+                    font-size: 13.5px;
+                }
                 .liquid-glass-btn .liquid-btn-label {
-                    font-size: 10px;
+                    font-size: 9.5px;
+                }
+                .liquid-dock-badge {
+                    top: 2px;
+                    right: 3px;
+                    min-width: 14px;
+                    height: 14px;
+                    padding: 0 3px;
+                    font-size: 8.5px;
                 }
                 .liquid-pron-icon-wrap {
-                    width: 22px;
-                    height: 14px;
+                    width: 20px;
+                    height: 13.5px;
                 }
                 .liquid-eq-bars {
                     gap: 2px;
@@ -1491,9 +1994,33 @@ export function initBookmarkSystem(
                     width: 2px;
                 }
                 .liquid-search-popup {
-                    bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + 68px);
+                    bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + 66px);
                     padding: 10px;
                     border-radius: 22px;
+                }
+            }
+            @media (max-width: 360px) {
+                .liquid-glass-dock.is-expanded {
+                    gap: 4px;
+                    padding: 4px 6px 4px 5px;
+                }
+                .liquid-glass-dock.is-dock-right.is-expanded {
+                    padding: 4px 5px 4px 6px;
+                }
+                .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn {
+                    width: 32px;
+                    height: 40px;
+                }
+                .liquid-dock-actions {
+                    gap: 3px;
+                }
+                .liquid-glass-btn {
+                    min-width: 42px;
+                    height: 40px;
+                    padding: 3px 4px;
+                }
+                .liquid-glass-btn .liquid-btn-label {
+                    font-size: 9px;
                 }
             }
         `;
@@ -2591,8 +3118,15 @@ export function initBookmarkSystem(
         }
     });
 
-    // 3. 本アイコン + テスト
-    const testDockBtn = createDockButton("fa-solid fa-book", "テスト");
+    // 3. しおりアイコン + 単語帳（件数バッジ付き）
+    const bookmarkDockBtn = createDockButton("fa-solid fa-bookmark", "単語帳");
+    dockBookmarkBadgeEl = document.createElement("span");
+    dockBookmarkBadgeEl.className = "liquid-dock-badge";
+    bookmarkDockBtn.appendChild(dockBookmarkBadgeEl);
+    updateNavBadge();
+
+    // 4. カードアイコン + テスト
+    const testDockBtn = createDockButton("fa-solid fa-clone", "テスト");
     let testWarpNodes: HTMLElement[] = [];
     let testWarpTimers: ReturnType<typeof setTimeout>[] = [];
     let testWarpAnims: Animation[] = [];
@@ -2604,25 +3138,26 @@ export function initBookmarkSystem(
         testWarpAnims = [];
         testWarpNodes.forEach(n => n.remove());
         testWarpNodes = [];
+        bookmarkDockBtn.classList.remove("is-test-warping");
         testDockBtn.classList.remove("is-test-warping");
     };
 
-    const playTestButtonWarpBurst = (): void => {
+    const playModalButtonWarpBurst = (targetBtn: HTMLButtonElement): void => {
         if (cleanupTestWarp) {
             cleanupTestWarp();
         }
 
-        void testDockBtn.offsetWidth;
-        testDockBtn.classList.add("is-test-warping");
+        void targetBtn.offsetWidth;
+        targetBtn.classList.add("is-test-warping");
         const removeClassTimer = setTimeout(() => {
-            testDockBtn.classList.remove("is-test-warping");
+            targetBtn.classList.remove("is-test-warping");
         }, 560);
         testWarpTimers.push(removeClassTimer);
 
-        if (typeof testDockBtn.animate !== "function") return;
+        if (typeof targetBtn.animate !== "function") return;
 
-        const iconEl = testDockBtn.querySelector<HTMLElement>("i");
-        const originRect = (iconEl || testDockBtn).getBoundingClientRect();
+        const iconEl = targetBtn.querySelector<HTMLElement>("i");
+        const originRect = (iconEl || targetBtn).getBoundingClientRect();
         const centerX = originRect.left + originRect.width / 2;
         const centerY = originRect.top + originRect.height / 2;
 
@@ -2706,13 +3241,23 @@ export function initBookmarkSystem(
         testWarpTimers.push(cleanupTimer);
     };
 
+    bookmarkDockBtn.addEventListener("click", (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (isLiquidSearchOpen && closeLiquidSearchImmediate) {
+            closeLiquidSearchImmediate();
+        }
+        playModalButtonWarpBurst(bookmarkDockBtn);
+        openBookmarkModal(getData, getRecentSearches, onSelectWord, "list", bookmarkDockBtn);
+    });
+
     testDockBtn.addEventListener("click", (e: MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
         if (isLiquidSearchOpen && closeLiquidSearchImmediate) {
             closeLiquidSearchImmediate();
         }
-        playTestButtonWarpBurst();
+        playModalButtonWarpBurst(testDockBtn);
         openBookmarkModal(getData, getRecentSearches, onSelectWord, "card", testDockBtn);
     });
 
@@ -2774,6 +3319,7 @@ export function initBookmarkSystem(
     dockActionsWrap.className = "liquid-dock-actions";
     dockActionsWrap.appendChild(searchDockBtn);
     dockActionsWrap.appendChild(dockStarBtn);
+    dockActionsWrap.appendChild(bookmarkDockBtn);
     dockActionsWrap.appendChild(testDockBtn);
     dockActionsWrap.appendChild(pronDockBtn);
 
@@ -3272,6 +3818,12 @@ export function initBookmarkSystem(
     });
 
     document.body.appendChild(dockEl);
+
+    // 引き継ぎURL（#bm=...）でアクセスされた場合に復元ダイアログを表示
+    checkBookmarkUrlImport(getData);
+    window.addEventListener("hashchange", () => {
+        checkBookmarkUrlImport(getData);
+    });
 }
 
 function openBookmarkModal(
@@ -3620,7 +4172,7 @@ function openBookmarkModal(
     let deck: FlashcardData[] = [];
     let currentCardIndex = 0;
     let isCardFlipped = false;
-    let hasShownSwipeHint = false;
+    let hasShownSwipeHint = hasShownSwipeHintEver();
     let swipeHintInitialDelay = originEl ? 920 : 420;
     let toggleCardFlip: (() => void) | null = null;
     let navigateCard: ((dir: "prev" | "next") => void) | null = null;
@@ -3899,9 +4451,248 @@ function openBookmarkModal(
             overlay.appendChild(confirmOverlay);
         });
 
+        const copyUrlBtn = document.createElement("button");
+        copyUrlBtn.type = "button";
+        copyUrlBtn.title = "現在の単語帳を復元できる引き継ぎURLをコピー";
+        Object.assign(copyUrlBtn.style, {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "5px",
+            padding: "clamp(4px, 1.2vw, 6px) clamp(9px, 2.5vw, 12px)",
+            fontSize: "clamp(11px, 3vw, 12px)",
+            fontWeight: "600",
+            lineHeight: "1.2",
+            whiteSpace: "nowrap",
+            backgroundColor: "rgba(0, 180, 204, 0.16)",
+            color: "#38bdf8",
+            border: "1px solid rgba(56, 189, 248, 0.42)",
+            borderRadius: "6px",
+            cursor: "pointer",
+            flexShrink: "0",
+            transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+        });
+
+        const copyUrlIcon = document.createElement("i");
+        copyUrlIcon.className = "fa-solid fa-link";
+        copyUrlIcon.style.fontSize = "clamp(10px, 2.8vw, 11px)";
+
+        const copyUrlText = document.createElement("span");
+        copyUrlText.textContent = "引き継ぎURL";
+
+        copyUrlBtn.appendChild(copyUrlIcon);
+        copyUrlBtn.appendChild(copyUrlText);
+
+        let copyFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+        copyUrlBtn.addEventListener("mouseenter", () => {
+            copyUrlBtn.style.backgroundColor = "rgba(0, 180, 204, 0.28)";
+            copyUrlBtn.style.borderColor = "rgba(56, 189, 248, 0.75)";
+            copyUrlBtn.style.color = "#bae6fd";
+        });
+        copyUrlBtn.addEventListener("mouseleave", () => {
+            copyUrlBtn.style.backgroundColor = "rgba(0, 180, 204, 0.16)";
+            copyUrlBtn.style.borderColor = "rgba(56, 189, 248, 0.42)";
+            copyUrlBtn.style.color = "#38bdf8";
+        });
+
+        copyUrlBtn.addEventListener("click", async (e: MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const shareUrl = buildBookmarkShareUrl();
+            const ok = await copyTextToClipboard(shareUrl);
+            if (!ok) {
+                window.prompt("下の引き継ぎURLをコピーして保存してください。", shareUrl);
+                return;
+            }
+
+            copyUrlIcon.className = "fa-solid fa-check";
+            copyUrlText.textContent = "コピー済";
+            showBookmarkToast("引き継ぎURLをコピーしました（メモやブックマークに保存）");
+
+            if (copyFeedbackTimer) clearTimeout(copyFeedbackTimer);
+            copyFeedbackTimer = setTimeout(() => {
+                copyFeedbackTimer = null;
+                copyUrlIcon.className = "fa-solid fa-link";
+                copyUrlText.textContent = "引き継ぎURL";
+            }, 2000);
+        });
+
+        const headerActions = document.createElement("div");
+        Object.assign(headerActions.style, {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            flexShrink: "0"
+        });
+        headerActions.appendChild(copyUrlBtn);
+        headerActions.appendChild(clearAllBtn);
+
         listHeader.appendChild(countLabel);
-        listHeader.appendChild(clearAllBtn);
+        listHeader.appendChild(headerActions);
         bodyArea.appendChild(listHeader);
+
+        // 自動消去対象ブラウザかつ1件以上保存時のみ、一覧トップにコンパクトな保護案内を表示
+        if (isAutoClearingStorageBrowser() && !isStorageNoticeDismissed) {
+            const noticeBox = document.createElement("div");
+            Object.assign(noticeBox.style, {
+                marginBottom: "clamp(10px, 2.6vw, 12px)",
+                padding: "clamp(8px, 2.2vw, 10px) clamp(10px, 2.8vw, 12px)",
+                borderRadius: "10px",
+                background:
+                    "linear-gradient(135deg, rgba(245, 158, 11, 0.13) 0%, rgba(15, 23, 42, 0.78) 100%)",
+                border: "1px solid rgba(251, 191, 36, 0.34)",
+                borderLeft: "3px solid #f59e0b",
+                boxSizing: "border-box",
+                display: "flex",
+                flexDirection: "column",
+                gap: "5px"
+            });
+
+            const noticeTopRow = document.createElement("div");
+            Object.assign(noticeTopRow.style, {
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "8px"
+            });
+
+            const noticeTitleWrap = document.createElement("div");
+            Object.assign(noticeTitleWrap.style, {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                minWidth: "0",
+                fontSize: "clamp(11.5px, 3vw, 12.5px)",
+                fontWeight: "700",
+                color: "#fde68a",
+                lineHeight: "1.35"
+            });
+
+            const noticeIcon = document.createElement("i");
+            noticeIcon.className = "fa-solid fa-triangle-exclamation";
+            Object.assign(noticeIcon.style, {
+                color: "#fbbf24",
+                fontSize: "clamp(11px, 3vw, 12px)",
+                flexShrink: "0"
+            });
+
+            const noticeTitleText = document.createElement("span");
+            noticeTitleText.textContent = "7日間サイトを開かないと単語帳が自動消去されます";
+
+            noticeTitleWrap.appendChild(noticeIcon);
+            noticeTitleWrap.appendChild(noticeTitleText);
+
+            const noticeCtrlWrap = document.createElement("div");
+            Object.assign(noticeCtrlWrap.style, {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+                flexShrink: "0"
+            });
+
+            const detailToggleBtn = document.createElement("button");
+            detailToggleBtn.type = "button";
+            Object.assign(detailToggleBtn.style, {
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "3px",
+                padding: "2px 7px",
+                borderRadius: "999px",
+                border: "1px solid rgba(251, 191, 36, 0.38)",
+                backgroundColor: "rgba(245, 158, 11, 0.14)",
+                color: "#fde68a",
+                fontSize: "10.5px",
+                fontWeight: "700",
+                cursor: "pointer",
+                whiteSpace: "nowrap",
+                lineHeight: "1.4"
+            });
+
+            const detailToggleText = document.createElement("span");
+            detailToggleText.textContent = "詳しく";
+
+            const detailToggleArrow = document.createElement("i");
+            detailToggleArrow.className = "fa-solid fa-chevron-down";
+            Object.assign(detailToggleArrow.style, {
+                fontSize: "9px",
+                transition: "transform 0.2s ease"
+            });
+
+            detailToggleBtn.appendChild(detailToggleText);
+            detailToggleBtn.appendChild(detailToggleArrow);
+
+            const dismissBtn = document.createElement("button");
+            dismissBtn.type = "button";
+            dismissBtn.setAttribute("aria-label", "案内を閉じる");
+            dismissBtn.textContent = "×";
+            Object.assign(dismissBtn.style, {
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "20px",
+                height: "20px",
+                padding: "0",
+                border: "none",
+                borderRadius: "4px",
+                backgroundColor: "transparent",
+                color: "#94a3b8",
+                fontSize: "15px",
+                lineHeight: "1",
+                cursor: "pointer"
+            });
+
+            noticeCtrlWrap.appendChild(detailToggleBtn);
+            noticeCtrlWrap.appendChild(dismissBtn);
+            noticeTopRow.appendChild(noticeTitleWrap);
+            noticeTopRow.appendChild(noticeCtrlWrap);
+
+            const noticeSummary = document.createElement("div");
+            Object.assign(noticeSummary.style, {
+                fontSize: "clamp(11px, 2.9vw, 12px)",
+                lineHeight: "1.5",
+                color: "#e2e8f0"
+            });
+            noticeSummary.innerHTML =
+                `上の<span style="color: #7dd3fc; font-weight: 700;">「引き継ぎURL」</span>をメモ帳などに保存し、そのURLを開くと単語帳を復元できます。`;
+
+            const noticeDetail = document.createElement("div");
+            Object.assign(noticeDetail.style, {
+                display: "none",
+                marginTop: "3px",
+                paddingTop: "6px",
+                borderTop: "1px solid rgba(251, 191, 36, 0.22)",
+                fontSize: "clamp(11px, 2.8vw, 11.5px)",
+                lineHeight: "1.55",
+                color: "#cbd5e1"
+            });
+            noticeDetail.innerHTML = `
+                <div>・SafariやiPhone/iPadのブラウザ仕様により、7日間以上サイトを利用しないと保存データが自動削除される場合があります。</div>
+                <div style="margin-top: 3px;">・<span style="color: #fde68a; font-weight: 700;">「ホーム画面に追加」</span>（MacはDockに追加）から開いて使うと、自動消去の対象外になり消えにくくなります。</div>
+            `;
+
+            let isDetailOpen = false;
+            detailToggleBtn.addEventListener("click", (ev: MouseEvent) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                isDetailOpen = !isDetailOpen;
+                noticeDetail.style.display = isDetailOpen ? "block" : "none";
+                detailToggleText.textContent = isDetailOpen ? "閉じる" : "詳しく";
+                detailToggleArrow.style.transform = isDetailOpen ? "rotate(180deg)" : "rotate(0deg)";
+            });
+
+            dismissBtn.addEventListener("click", (ev: MouseEvent) => {
+                ev.preventDefault();
+                ev.stopPropagation();
+                isStorageNoticeDismissed = true;
+                noticeBox.remove();
+            });
+
+            noticeBox.appendChild(noticeTopRow);
+            noticeBox.appendChild(noticeSummary);
+            noticeBox.appendChild(noticeDetail);
+            bodyArea.appendChild(noticeBox);
+        }
 
         const data = getData();
         const listEl = document.createElement("div");
@@ -5215,6 +6006,7 @@ function openBookmarkModal(
                 }
                 if (markAsShown) {
                     hasShownSwipeHint = true;
+                    markSwipeHintShown();
                 }
             };
 
@@ -5234,6 +6026,7 @@ function openBookmarkModal(
                 }
 
                 hasShownSwipeHint = true;
+                markSwipeHintShown();
 
                 const layer = document.createElement("div");
                 layer.className = "flashcard-swipe-hint-layer";
@@ -5539,7 +6332,7 @@ function openBookmarkModal(
             warpCardFace.style.setProperty("-webkit-backface-visibility", "hidden");
 
             const warpIcon = document.createElement("i");
-            warpIcon.className = "fa-solid fa-book";
+            warpIcon.className = initialTab === "card" ? "fa-solid fa-clone" : "fa-solid fa-bookmark";
             warpCardFace.appendChild(warpIcon);
             panelWrap.appendChild(warpCardFace);
 
