@@ -4337,8 +4337,8 @@ function openBookmarkModal(
         zIndex: "9999",
         display: "flex",
         justifyContent: "center",
-        alignItems: "center",
-        padding: "16px",
+        alignItems: "flex-start",
+        padding: "max(clamp(16px, 5vh, 48px), calc(env(safe-area-inset-top, 0px) + 12px)) 16px max(16px, env(safe-area-inset-bottom, 16px)) 16px",
         boxSizing: "border-box",
         touchAction: "manipulation"
     });
@@ -4357,8 +4357,8 @@ function openBookmarkModal(
         position: "relative",
         width: "100%",
         maxWidth: "680px",
-        maxHeight: "calc(100% - 32px)",
-        margin: "auto",
+        maxHeight: "100%",
+        margin: "0 auto",
         display: "flex",
         flexDirection: "column"
     });
@@ -7323,7 +7323,7 @@ function openBookmarkModal(
         const knownBtn = document.createElement("button");
         knownBtn.type = "button";
         knownBtn.className = "flashcard-judge-btn is-known";
-        knownBtn.innerHTML = `<i class="fa-solid fa-check"></i><span>○ 覚えた</span>`;
+        knownBtn.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>覚えた</span>`;
 
         syncJudgeButtonsUi = (): void => {
             const cur = deck[currentCardIndex];
