@@ -1120,9 +1120,10 @@ export function initBookmarkSystem(
                 z-index: 601 !important;
             }
             .liquid-glass-dock {
+                --dock-edge-x: clamp(10px, 2vw, 20px);
                 position: fixed;
                 bottom: max(16px, env(safe-area-inset-bottom, 16px));
-                left: max(16px, env(safe-area-inset-left, 16px));
+                left: max(var(--dock-edge-x), env(safe-area-inset-left, 0px));
                 transform: translate3d(0, 20px, 0) scale(0.9);
                 transform-origin: left center;
                 z-index: 950;
@@ -1130,8 +1131,8 @@ export function initBookmarkSystem(
                 align-items: center;
                 justify-content: center;
                 gap: 0;
-                width: 50px;
-                height: 50px;
+                width: clamp(44px, 7.5vw, 52px);
+                height: clamp(44px, 7.5vw, 52px);
                 padding: 0;
                 box-sizing: border-box;
                 border-radius: 9999px;
@@ -1158,21 +1159,16 @@ export function initBookmarkSystem(
             }
             .liquid-glass-dock.is-dock-right {
                 left: auto;
-                right: max(16px, env(safe-area-inset-right, 16px));
-                transform-origin: right center;
-            }
-            .liquid-glass-dock.is-dock-right {
-                left: auto;
-                right: max(16px, env(safe-area-inset-right, 16px));
+                right: max(var(--dock-edge-x), env(safe-area-inset-right, 0px));
                 transform-origin: right center;
             }
             .liquid-glass-dock.is-expanded {
-                width: auto;
-                height: 64px;
-                max-width: calc(100vw - max(16px, env(safe-area-inset-left, 16px)) - 12px);
+                width: calc(100% - max(var(--dock-edge-x), env(safe-area-inset-left, 0px)) - max(var(--dock-edge-x), env(safe-area-inset-right, 0px)));
+                height: clamp(50px, 8.2vw, 68px);
+                max-width: calc(100% - max(var(--dock-edge-x), env(safe-area-inset-left, 0px)) - max(var(--dock-edge-x), env(safe-area-inset-right, 0px)));
                 justify-content: flex-start;
-                gap: 10px;
-                padding: 7px 14px 7px 9px;
+                gap: clamp(4px, 1.4vw, 12px);
+                padding: clamp(5px, 1vw, 7px) clamp(7px, 1.6vw, 14px) clamp(5px, 1vw, 7px) clamp(6px, 1.3vw, 10px);
                 background:
                     radial-gradient(120% 140% at 50% 0%, rgba(255, 255, 255, 0.22) 0%, rgba(15, 23, 42, 0.18) 55%, rgba(15, 23, 42, 0.30) 100%),
                     rgba(15, 23, 42, 0.24);
@@ -1191,13 +1187,7 @@ export function initBookmarkSystem(
             }
             .liquid-glass-dock.is-dock-right.is-expanded {
                 flex-direction: row-reverse;
-                max-width: calc(100vw - max(16px, env(safe-area-inset-right, 16px)) - 12px);
-                padding: 7px 9px 7px 14px;
-            }
-            .liquid-glass-dock.is-dock-right.is-expanded {
-                flex-direction: row-reverse;
-                max-width: calc(100vw - max(16px, env(safe-area-inset-right, 16px)) - 12px);
-                padding: 7px 9px 7px 14px;
+                padding: clamp(5px, 1vw, 7px) clamp(6px, 1.3vw, 10px) clamp(5px, 1vw, 7px) clamp(7px, 1.6vw, 14px);
             }
             .liquid-glass-dock::before {
                 content: "";
@@ -1254,7 +1244,7 @@ export function initBookmarkSystem(
                 transform: scale(0.92);
             }
             .liquid-dock-toggle-btn i {
-                font-size: 17px;
+                font-size: clamp(15px, 2.5vw, 18px);
                 line-height: 1;
                 color: rgba(255, 255, 255, 0.88);
                 filter:
@@ -1263,8 +1253,8 @@ export function initBookmarkSystem(
                 transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
             }
             .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn {
-                width: 44px;
-                height: 48px;
+                width: clamp(32px, 6vw, 48px);
+                height: clamp(38px, 6.4vw, 52px);
                 cursor: pointer;
                 touch-action: manipulation;
                 border: 1px solid rgba(255, 255, 255, 0.34);
@@ -1277,7 +1267,7 @@ export function initBookmarkSystem(
                     inset 0 -1.5px 2px rgba(255, 255, 255, 0.24);
             }
             .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn i {
-                font-size: 16px;
+                font-size: clamp(13.5px, 2.2vw, 18px);
                 color: #ffffff;
                 filter:
                     drop-shadow(0 0 2px rgba(15, 23, 42, 0.95))
@@ -1287,7 +1277,7 @@ export function initBookmarkSystem(
                 display: none;
                 align-items: center;
                 justify-content: space-between;
-                gap: 10px;
+                gap: clamp(4px, 1.4vw, 12px);
                 flex: 1 1 auto;
                 min-width: 0;
             }
@@ -1296,9 +1286,10 @@ export function initBookmarkSystem(
             }
             .liquid-glass-btn {
                 position: relative;
-                min-width: 64px;
-                height: 48px;
-                padding: 5px 14px;
+                flex: 1 1 0;
+                min-width: 0;
+                height: clamp(38px, 6.4vw, 52px);
+                padding: clamp(3px, 0.7vw, 6px) clamp(4px, 1.2vw, 14px);
                 border-radius: 9999px;
                 touch-action: manipulation;
                 border: 1px solid rgba(255, 255, 255, 0.38);
@@ -1318,7 +1309,7 @@ export function initBookmarkSystem(
                 flex-direction: column;
                 align-items: center;
                 justify-content: center;
-                gap: 4px;
+                gap: clamp(2px, 0.5vw, 4px);
                 cursor: pointer;
                 overflow: hidden;
                 transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
@@ -1366,7 +1357,7 @@ export function initBookmarkSystem(
             .liquid-glass-btn i {
                 position: relative;
                 z-index: 1;
-                font-size: 16px;
+                font-size: clamp(13px, 2.2vw, 18px);
                 line-height: 1;
                 color: #ffffff;
                 filter:
@@ -1377,7 +1368,7 @@ export function initBookmarkSystem(
             .liquid-glass-btn .liquid-btn-label {
                 position: relative;
                 z-index: 1;
-                font-size: 10.5px;
+                font-size: clamp(9px, 1.55vw, 12px);
                 font-weight: 700;
                 letter-spacing: 0.03em;
                 line-height: 1;
@@ -1567,18 +1558,18 @@ export function initBookmarkSystem(
             /* ドック内「単語帳」ボタンの件数バッジ */
             .liquid-dock-badge {
                 position: absolute;
-                top: 3px;
-                right: 5px;
+                top: clamp(2px, 0.5vw, 4px);
+                right: clamp(3px, 1vw, 10px);
                 z-index: 2;
-                min-width: 15px;
-                height: 15px;
-                padding: 0 4px;
+                min-width: clamp(14px, 2.2vw, 18px);
+                height: clamp(14px, 2.2vw, 18px);
+                padding: 0 clamp(3px, 0.5vw, 5px);
                 border-radius: 9999px;
                 background: linear-gradient(135deg, #38bdf8 0%, #00a4b7 100%);
                 border: 1px solid rgba(255, 255, 255, 0.72);
                 box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
                 color: #ffffff;
-                font-size: 9px;
+                font-size: clamp(8.5px, 1.3vw, 10px);
                 font-weight: 800;
                 line-height: 1;
                 align-items: center;
@@ -1671,8 +1662,8 @@ export function initBookmarkSystem(
             .liquid-pron-icon-wrap {
                 position: relative;
                 z-index: 1;
-                width: 24px;
-                height: 16px;
+                width: clamp(18px, 3.2vw, 26px);
+                height: clamp(13px, 2.2vw, 18px);
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -1686,14 +1677,14 @@ export function initBookmarkSystem(
                 display: inline-flex;
                 align-items: flex-end;
                 justify-content: center;
-                gap: 2.5px;
+                gap: clamp(2px, 0.35vw, 3px);
                 opacity: 0;
                 transform: scale(0.45);
                 pointer-events: none;
                 transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
             }
             .liquid-eq-bar {
-                width: 2.5px;
+                width: clamp(2px, 0.35vw, 3px);
                 height: 100%;
                 border-radius: 9999px;
                 transform-origin: bottom center;
@@ -1931,96 +1922,10 @@ export function initBookmarkSystem(
                 background: rgba(56, 189, 248, 0.25);
             }
             @media (max-width: 480px) {
-                .liquid-glass-dock {
-                    left: max(10px, env(safe-area-inset-left, 10px));
-                    width: 46px;
-                    height: 46px;
-                }
-                .liquid-glass-dock.is-dock-right {
-                    left: auto;
-                    right: max(10px, env(safe-area-inset-right, 10px));
-                }
-                .liquid-glass-dock.is-expanded {
-                    height: 54px;
-                    max-width: calc(100vw - max(10px, env(safe-area-inset-left, 10px)) - 10px);
-                    gap: 5px;
-                    padding: 5px 7px 5px 6px;
-                }
-                .liquid-glass-dock.is-dock-right.is-expanded {
-                    max-width: calc(100vw - max(10px, env(safe-area-inset-right, 10px)) - 10px);
-                    padding: 5px 6px 5px 7px;
-                }
-                .liquid-dock-toggle-btn i {
-                    font-size: 16px;
-                }
-                .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn {
-                    width: 34px;
-                    height: 42px;
-                }
-                .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn i {
-                    font-size: 14px;
-                }
-                .liquid-dock-actions {
-                    gap: 4px;
-                }
-                .liquid-glass-btn {
-                    min-width: 46px;
-                    height: 42px;
-                    padding: 4px 6px;
-                    gap: 3px;
-                }
-                .liquid-glass-btn i {
-                    font-size: 13.5px;
-                }
-                .liquid-glass-btn .liquid-btn-label {
-                    font-size: 9.5px;
-                }
-                .liquid-dock-badge {
-                    top: 2px;
-                    right: 3px;
-                    min-width: 14px;
-                    height: 14px;
-                    padding: 0 3px;
-                    font-size: 8.5px;
-                }
-                .liquid-pron-icon-wrap {
-                    width: 20px;
-                    height: 13.5px;
-                }
-                .liquid-eq-bars {
-                    gap: 2px;
-                }
-                .liquid-eq-bar {
-                    width: 2px;
-                }
                 .liquid-search-popup {
                     bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + 66px);
                     padding: 10px;
                     border-radius: 22px;
-                }
-            }
-            @media (max-width: 360px) {
-                .liquid-glass-dock.is-expanded {
-                    gap: 4px;
-                    padding: 4px 6px 4px 5px;
-                }
-                .liquid-glass-dock.is-dock-right.is-expanded {
-                    padding: 4px 5px 4px 6px;
-                }
-                .liquid-glass-dock.is-expanded .liquid-dock-toggle-btn {
-                    width: 32px;
-                    height: 40px;
-                }
-                .liquid-dock-actions {
-                    gap: 3px;
-                }
-                .liquid-glass-btn {
-                    min-width: 42px;
-                    height: 40px;
-                    padding: 3px 4px;
-                }
-                .liquid-glass-btn .liquid-btn-label {
-                    font-size: 9px;
                 }
             }
         `;
@@ -3333,7 +3238,10 @@ export function initBookmarkSystem(
     let currentToggleBtnAnim: Animation | null = null;
     let currentSnapAnim: Animation | null = null;
 
-    const getCollapsedCircleWidth = (): number => (window.innerWidth <= 480 ? 46 : 50);
+    const getCollapsedCircleWidth = (): number => {
+        const vw = document.documentElement.clientWidth || window.innerWidth;
+        return Math.round(Math.min(52, Math.max(44, vw * 0.075)));
+    };
 
     const cancelDockAnimations = (): void => {
         if (currentDockAnim) {
@@ -3391,20 +3299,21 @@ export function initBookmarkSystem(
 
         const isRight = dockSide === "right";
         const dirSign = isRight ? -1 : 1;
+        const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
         const initialRect = dockEl.getBoundingClientRect();
         const collapsedWidth = initialRect.width || getCollapsedCircleWidth();
         const collapsedHeight = initialRect.height || collapsedWidth;
-        const edgeOffset = isRight ? Math.max(0, window.innerWidth - initialRect.right) : Math.max(0, initialRect.left);
+        const edgeOffset = isRight ? Math.max(0, viewportWidth - initialRect.right) : Math.max(0, initialRect.left);
 
-        // 展開時の自然幅・高さを計測
+        // 展開時の横幅・高さ（画面幅に応じたCSS定義値）を計測
         dockEl.classList.add("is-expanded");
-        dockEl.style.width = "auto";
+        dockEl.style.width = "";
         const expandedRect = dockEl.getBoundingClientRect();
         const measuredWidth = expandedRect.width;
-        const targetHeight = expandedRect.height || (window.innerWidth <= 480 ? 56 : 64);
-        const maxAllowedWidth = Math.max(collapsedWidth, window.innerWidth - edgeOffset - 10);
+        const targetHeight = expandedRect.height || Math.round(Math.min(68, Math.max(50, viewportWidth * 0.082)));
+        const maxAllowedWidth = Math.max(collapsedWidth, viewportWidth - edgeOffset * 2);
         const targetWidth = Math.min(measuredWidth, maxAllowedWidth);
-        const stretchWidth = Math.min(targetWidth * 1.12, window.innerWidth - edgeOffset - 4);
+        const stretchWidth = Math.min(targetWidth * 1.03, viewportWidth - edgeOffset - 2);
         const reboundWidth = Math.max(collapsedWidth, targetWidth * 0.96);
 
         dockEl.style.width = `${targetWidth}px`;
@@ -3630,9 +3539,10 @@ export function initBookmarkSystem(
     };
 
     const clampDockLeft = (leftPx: number): number => {
+        const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
         const dockWidth = dockEl?.offsetWidth || getCollapsedCircleWidth();
-        const minMargin = window.innerWidth <= 480 ? 12 : 16;
-        const maxLeft = Math.max(minMargin, window.innerWidth - dockWidth - minMargin);
+        const minMargin = Math.round(Math.min(20, Math.max(10, viewportWidth * 0.02)));
+        const maxLeft = Math.max(minMargin, viewportWidth - dockWidth - minMargin);
         return Math.min(maxLeft, Math.max(minMargin, Math.round(leftPx)));
     };
 
@@ -3666,15 +3576,27 @@ export function initBookmarkSystem(
         setTimeout(syncOpenSearchLayout, 360);
     });
 
-    window.addEventListener("resize", () => {
+    const syncDockOnResize = (): void => {
+        if (dockEl) {
+            if (currentDockAnim || currentActionsAnim || currentToggleBtnAnim || currentSnapAnim) {
+                cancelDockAnimations();
+            }
+            if (isDockExpanded) {
+                dockEl.style.width = "";
+                dockEl.style.left = "";
+                dockEl.style.right = "";
+            }
+        }
         if (customDockBottom !== null) {
             applyDockBottom(customDockBottom);
         }
         syncOpenSearchLayout();
-    });
+    };
+
+    window.addEventListener("resize", syncDockOnResize);
 
     if (window.visualViewport) {
-        window.visualViewport.addEventListener("resize", syncOpenSearchLayout);
+        window.visualViewport.addEventListener("resize", syncDockOnResize);
         window.visualViewport.addEventListener("scroll", syncOpenSearchLayout);
     }
 
