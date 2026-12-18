@@ -5029,6 +5029,11 @@ function openBookmarkModal(
             .bookmark-row-star-btn.is-lit i {
                 filter: drop-shadow(0 0 6px rgba(251, 191, 36, 0.65));
             }
+            .bookmark-list-row-soft-removed {
+                opacity: 0.46;
+                border-style: dashed !important;
+                background-color: rgba(30, 41, 59, 0.52) !important;
+            }
             .bookmark-weak-badge {
                 display: inline-flex;
                 align-items: center;
@@ -6109,8 +6114,19 @@ const noticeTitleText = document.createElement("span");
             weak: boolean;
         }
 
-        const buildBookmarkEntries = (): ListRenderEntry[] =>
-            bookmarks.map(item => {
+        const softRemovedBookmarks = new Map<string, BookmarkItem>();
+
+        const buildBookmarkEntries = (): ListRenderEntry[] => {
+            const combined: BookmarkItem[] = [...bookmarks];
+            const existingKeys = new Set(
+                bookmarks.map(b => b.searchValue.trim().toLowerCase())
+            );
+            softRemovedBookmarks.forEach((removedItem, key) => {
+                if (!existingKeys.has(key)) {
+                    combined.push(removedItem);
+                }
+            });
+            return combined.map(item => {
                 const cardInfo = buildFlashcardData(item.searchValue, item.word, data);
                 return {
                     searchValue: item.searchValue,
@@ -6122,6 +6138,7 @@ const noticeTitleText = document.createElement("span");
                     weak: isWeakEntry(item.searchValue, item.word)
                 };
             });
+        };
 
         const buildWeakEntries = (): ListRenderEntry[] =>
             weakWords.map(w => {
@@ -6266,15 +6283,19 @@ const noticeTitleText = document.createElement("span");
                 activeText: "#38bdf8",
                 prefixActiveColor: "#94a3b8",
                 prefixInactiveColor: "#64748b"
-            }
+            },
+            enterSlideDir: -1 | 0 | 1 = 0
         ): {
             element: HTMLElement;
-            syncSlider: (animate: boolean) => void;
-            setValue: (val: T | null, animate: boolean) => void;
+            syncSlider: (animate: boolean, slideDir?: -1 | 0 | 1) => void;
+            setValue: (val: T | null, animate: boolean, slideDir?: -1 | 0 | 1) => void;
             setButtonTitle: (val: T, titleText: string) => void;
         } => {
             let currentVal: T | null = initialValue;
             let sliderVisible = false;
+            let lastLeft = 0;
+            let lastTop = 0;
+            let lastWidth = 0;
             const SLIDER_TRANSITION =
                 "transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s cubic-bezier(0.22, 1, 0.36, 1), height 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease";
 
@@ -6290,6 +6311,7 @@ const noticeTitleText = document.createElement("span");
                 borderRadius: "8px",
                 backgroundColor: "#1e293b",
                 border: "1px solid #334155",
+                overflow: "hidden",
                 isolation: "isolate"
             });
 
@@ -6356,9 +6378,17 @@ const noticeTitleText = document.createElement("span");
                 });
             };
 
-            const syncSlider = (animate: boolean): void => {
+            const syncSlider = (animate: boolean, slideDir: -1 | 0 | 1 = 0): void => {
                 if (currentVal === null) {
+                    const wasVisible = sliderVisible;
                     sliderVisible = false;
+                    if (animate && wasVisible && slideDir !== 0) {
+                        const exitOffset = Math.max(12, Math.min(22, Math.round(lastWidth * 0.45)));
+                        slider.style.transition = SLIDER_TRANSITION;
+                        slider.style.transform = `translate3d(${lastLeft + slideDir * exitOffset}px, ${lastTop}px, 0)`;
+                    } else if (!animate) {
+                        slider.style.transition = "none";
+                    }
                     slider.style.opacity = "0";
                     return;
                 }
@@ -6372,6 +6402,25 @@ const noticeTitleText = document.createElement("span");
                     if (group.isConnected) {
                         requestAnimationFrame(() => syncSlider(false));
                     }
+                    return;
+                }
+
+                lastLeft = left;
+                lastTop = top;
+                lastWidth = width;
+
+                if (animate && !sliderVisible && slideDir !== 0) {
+                    const enterOffset = Math.max(12, Math.min(22, Math.round(width * 0.45)));
+                    slider.style.transition = "none";
+                    slider.style.width = `${width}px`;
+                    slider.style.height = `${height}px`;
+                    slider.style.transform = `translate3d(${left - slideDir * enterOffset}px, ${top}px, 0)`;
+                    slider.style.opacity = "0";
+                    void slider.offsetWidth;
+                    slider.style.transition = SLIDER_TRANSITION;
+                    slider.style.transform = `translate3d(${left}px, ${top}px, 0)`;
+                    slider.style.opacity = "1";
+                    sliderVisible = true;
                     return;
                 }
 
@@ -6390,10 +6439,14 @@ const noticeTitleText = document.createElement("span");
                 sliderVisible = true;
             };
 
-            const setValue = (val: T | null, animate: boolean): void => {
+            const setValue = (
+                val: T | null,
+                animate: boolean,
+                slideDir: -1 | 0 | 1 = 0
+            ): void => {
                 currentVal = val;
                 updateButtonStyles();
-                syncSlider(animate);
+                syncSlider(animate, slideDir);
             };
 
             items.forEach(opt => {
@@ -6439,9 +6492,10 @@ const noticeTitleText = document.createElement("span");
                     ev.stopPropagation();
                     btn.blur();
                     if (opt.value === currentVal) return;
+                    const wasInactive = currentVal === null;
                     currentVal = opt.value;
                     updateButtonStyles();
-                    syncSlider(true);
+                    syncSlider(true, wasInactive ? enterSlideDir : 0);
                     onSelect(opt.value);
                 });
                 btnMap.set(opt.value, btn);
@@ -6468,8 +6522,9 @@ const noticeTitleText = document.createElement("span");
             ],
             listFilterType === "weak" ? null : listFilterType,
             val => {
+                softRemovedBookmarks.clear();
                 listFilterType = val;
-                weakFilterGroupObj.setValue(null, false);
+                weakFilterGroupObj.setValue(null, true, -1);
                 renderListRows();
             },
             {
@@ -6478,7 +6533,8 @@ const noticeTitleText = document.createElement("span");
                 activeText: "#38bdf8",
                 prefixActiveColor: "#fbbf24",
                 prefixInactiveColor: "#64748b"
-            }
+            },
+            -1
         );
 
         const weakFilterGroupObj = createPillGroup<"weak">(
@@ -6493,8 +6549,9 @@ const noticeTitleText = document.createElement("span");
             ],
             listFilterType === "weak" ? "weak" : null,
             () => {
+                softRemovedBookmarks.clear();
                 listFilterType = "weak";
-                bookmarkFilterGroupObj.setValue(null, false);
+                bookmarkFilterGroupObj.setValue(null, true, 1);
                 renderListRows();
             },
             {
@@ -6503,7 +6560,8 @@ const noticeTitleText = document.createElement("span");
                 activeText: "#fca5a5",
                 prefixActiveColor: "#fca5a5",
                 prefixInactiveColor: "#64748b"
-            }
+            },
+            1
         );
 
         const sortGroupObj = createPillGroup<"newest" | "oldest" | "alpha">(
@@ -6838,16 +6896,22 @@ const noticeTitleText = document.createElement("span");
                     return (b.sortTime || 0) - (a.sortTime || 0);
                 });
 
-            if (listFilterType === "weak") {
-                countLabel.innerHTML =
-                    trimmedQuery !== ""
-                        ? `間違い: <span style="color: #fca5a5; font-weight: 700;">${displayedEntries.length}</span> / ${weakWords.length} 件`
-                        : `間違い件数: <span style="color: #fca5a5; font-weight: 700;">${weakWords.length}</span> 件`;
-            } else if (listFilterType !== "all" || trimmedQuery !== "") {
-                countLabel.innerHTML = `表示: <span style="color: #38bdf8; font-weight: 700;">${displayedEntries.length}</span> / ${bookmarks.length} 件`;
-            } else {
-                countLabel.innerHTML = `保存件数: <span style="color: #38bdf8; font-weight: 700;">${bookmarks.length}</span> 件`;
-            }
+            const updateCountLabel = (): void => {
+                if (listFilterType === "weak") {
+                    countLabel.innerHTML =
+                        trimmedQuery !== ""
+                            ? `間違い: <span style="color: #fca5a5; font-weight: 700;">${displayedEntries.length}</span> / ${weakWords.length} 件`
+                            : `間違い件数: <span style="color: #fca5a5; font-weight: 700;">${weakWords.length}</span> 件`;
+                } else if (listFilterType !== "all" || trimmedQuery !== "") {
+                    const activeDisplayedCount = displayedEntries.filter(e =>
+                        isBookmarkedByEntry(e.searchValue, e.word)
+                    ).length;
+                    countLabel.innerHTML = `表示: <span style="color: #38bdf8; font-weight: 700;">${activeDisplayedCount}</span> / ${bookmarks.length} 件`;
+                } else {
+                    countLabel.innerHTML = `保存件数: <span style="color: #38bdf8; font-weight: 700;">${bookmarks.length}</span> 件`;
+                }
+            };
+            updateCountLabel();
 
             weakFilterGroupObj.setButtonTitle(
                 "weak",
@@ -6897,7 +6961,7 @@ const noticeTitleText = document.createElement("span");
                     cursor: "pointer",
                     gap: "clamp(8px, 2.2vw, 10px)",
                     boxSizing: "border-box",
-                    transition: "border-color 0.15s ease, background-color 0.15s ease"
+                    transition: "border-color 0.15s ease, background-color 0.15s ease, opacity 0.2s ease"
                 });
 
                 row.addEventListener("pointerenter", (ev: PointerEvent) => {
@@ -6917,6 +6981,7 @@ const noticeTitleText = document.createElement("span");
                 const syncRowStar = (): void => {
                     const fav = isBookmarkedByEntry(searchValue, word);
                     rowStarBtn.classList.toggle("is-lit", fav);
+                    row.classList.toggle("bookmark-list-row-soft-removed", listFilterType !== "weak" && !fav);
                     rowStarBtn.title = fav ? "お気に入り登録済み（クリックで解除）" : "お気に入りに登録";
                     rowStarBtn.setAttribute("aria-label", fav ? "お気に入りから解除" : "お気に入りに登録");
                     rowStarBtn.innerHTML = fav
@@ -6928,18 +6993,43 @@ const noticeTitleText = document.createElement("span");
                 rowStarBtn.addEventListener("click", (ev: MouseEvent) => {
                     ev.preventDefault();
                     ev.stopPropagation();
+
+                    const wasFav = isBookmarkedByEntry(searchValue, word);
+                    if (listFilterType !== "weak" && wasFav) {
+                        const origBm = bookmarks.find(b => {
+                            const bv = b.searchValue.trim().toLowerCase();
+                            const bw = b.word.trim().toLowerCase();
+                            const wl = word.trim().toLowerCase();
+                            return bv === itemKey || bw === itemKey || bv === wl || bw === wl;
+                        });
+                        softRemovedBookmarks.set(itemKey, {
+                            searchValue: origBm ? origBm.searchValue : searchValue,
+                            word: origBm ? origBm.word : word,
+                            numStr: origBm ? origBm.numStr : numStr,
+                            savedAt: origBm ? origBm.savedAt : entry.sortTime
+                        });
+                    }
+
                     const added = toggleBookmarkFromListItem(searchValue, word, numStr, data);
+
+                    if (listFilterType !== "weak" && added) {
+                        const prevRemoved = softRemovedBookmarks.get(itemKey);
+                        if (prevRemoved) {
+                            const restoredBm = bookmarks.find(
+                                b => b.searchValue.trim().toLowerCase() === itemKey
+                            );
+                            if (restoredBm) {
+                                restoredBm.savedAt = prevRemoved.savedAt;
+                                saveBookmarksToStorage();
+                            }
+                            softRemovedBookmarks.delete(itemKey);
+                        }
+                    }
+
                     syncRowStar();
                     rowStarBtn.blur();
-                    if (listFilterType !== "weak" && !added) {
-                        if (bookmarks.length === 0 && weakWords.length === 0) {
-                            renderListView();
-                        } else {
-                            renderListRows();
-                        }
-                    } else {
-                        syncClearAllBtnState();
-                    }
+                    updateCountLabel();
+                    syncClearAllBtnState();
                 });
 
                 const leftCol = document.createElement("div");
@@ -7213,9 +7303,14 @@ const noticeTitleText = document.createElement("span");
                         if (listFilterType === "weak") {
                             setWeakWordState(searchValue, false, word, numStr);
                         } else {
+                            softRemovedBookmarks.delete(itemKey);
                             removeBookmarkByValue(searchValue);
                         }
-                        if (bookmarks.length === 0 && weakWords.length === 0) {
+                        if (
+                            bookmarks.length === 0 &&
+                            weakWords.length === 0 &&
+                            softRemovedBookmarks.size === 0
+                        ) {
                             renderListView();
                         } else {
                             renderListRows();
