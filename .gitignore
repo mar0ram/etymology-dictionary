@@ -1,11 +1,13 @@
 node_modules/
 dist/
-# Kokoro TTS モデルと確認用ファイル
-models/
+
+# IPA音声の確認用ファイル
 **/audio/ipa/preview.html
+
 # Python 仮想環境・キャッシュ
 .venv/
 __pycache__/
 *.pyc
+
 # VS Code 個人設定（共有しない場合）
 .vscode/
