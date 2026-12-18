@@ -4829,8 +4829,10 @@ function openBookmarkModal(
                     background-color 0.2s ease,
                     box-shadow 0.2s ease;
             }
-            .bookmark-expand-search:hover {
-                border-color: #38bdf8;
+            @media (hover: hover) and (pointer: fine) {
+                .bookmark-expand-search:hover {
+                    border-color: #38bdf8;
+                }
             }
             .bookmark-expand-search.is-open {
                 width: calc(100% - 44px);
@@ -4923,9 +4925,11 @@ function openBookmarkModal(
                 opacity: 1;
                 pointer-events: auto;
             }
-            .bookmark-expand-search-submit:hover {
-                background-color: rgba(0, 180, 204, 0.45);
-                color: #ffffff;
+            @media (hover: hover) and (pointer: fine) {
+                .bookmark-expand-search-submit:hover {
+                    background-color: rgba(0, 180, 204, 0.45);
+                    color: #ffffff;
+                }
             }
             .bookmark-red-sheet-btn {
                 display: inline-flex;
@@ -4974,9 +4978,11 @@ function openBookmarkModal(
                 max-width: 0;
                 opacity: 0;
             }
-            .bookmark-red-sheet-btn:hover {
-                border-color: rgba(248, 113, 113, 0.65);
-                color: #fecaca;
+            @media (hover: hover) and (pointer: fine) {
+                .bookmark-red-sheet-btn:hover {
+                    border-color: rgba(248, 113, 113, 0.65);
+                    color: #fecaca;
+                }
             }
             .bookmark-red-sheet-btn.is-active {
                 background: linear-gradient(135deg, rgba(220, 38, 38, 0.36) 0%, rgba(185, 28, 28, 0.48) 100%);
@@ -4984,7 +4990,7 @@ function openBookmarkModal(
                 color: #fee2e2;
                 box-shadow: 0 0 12px rgba(239, 68, 68, 0.28);
             }
-            .bookmark-row-star-btn {
+                        .bookmark-row-star-btn {
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -4998,11 +5004,19 @@ function openBookmarkModal(
                 font-size: 14px;
                 flex-shrink: 0;
                 cursor: pointer;
+                touch-action: manipulation;
+                user-select: none;
+                -webkit-tap-highlight-color: transparent;
                 transition: transform 0.15s ease, color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
             }
-            .bookmark-row-star-btn:hover {
-                border-color: rgba(251, 191, 36, 0.55);
-                color: #fde68a;
+            .bookmark-row-star-btn i {
+                pointer-events: none;
+            }
+            @media (hover: hover) and (pointer: fine) {
+                .bookmark-row-star-btn:hover {
+                    border-color: rgba(251, 191, 36, 0.55);
+                    color: #fde68a;
+                }
             }
             .bookmark-row-star-btn:active {
                 transform: scale(0.88);
@@ -5617,11 +5631,13 @@ function openBookmarkModal(
             cursor: "pointer",
             transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
         });
-        cancelBtn.addEventListener("mouseenter", () => {
+        cancelBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             cancelBtn.style.backgroundColor = "#334155";
             cancelBtn.style.color = "#ffffff";
         });
-        cancelBtn.addEventListener("mouseleave", () => {
+        cancelBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             cancelBtn.style.backgroundColor = "#1e293b";
             cancelBtn.style.color = "#cbd5e1";
         });
@@ -5647,12 +5663,14 @@ function openBookmarkModal(
             cursor: "pointer",
             transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
         });
-        confirmExitBtn.addEventListener("mouseenter", () => {
+        confirmExitBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             confirmExitBtn.style.backgroundColor = "rgba(0, 180, 204, 0.36)";
             confirmExitBtn.style.borderColor = "#38bdf8";
             confirmExitBtn.style.color = "#ffffff";
         });
-        confirmExitBtn.addEventListener("mouseleave", () => {
+        confirmExitBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             confirmExitBtn.style.backgroundColor = "rgba(0, 180, 204, 0.22)";
             confirmExitBtn.style.borderColor = "rgba(56, 189, 248, 0.60)";
             confirmExitBtn.style.color = "#7dd3fc";
@@ -5786,12 +5804,14 @@ function openBookmarkModal(
 
         let copyFeedbackTimer: ReturnType<typeof setTimeout> | null = null;
 
-        copyUrlBtn.addEventListener("mouseenter", () => {
+        copyUrlBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             copyUrlBtn.style.backgroundColor = "rgba(0, 180, 204, 0.28)";
             copyUrlBtn.style.borderColor = "rgba(56, 189, 248, 0.75)";
             copyUrlBtn.style.color = "#bae6fd";
         });
-        copyUrlBtn.addEventListener("mouseleave", () => {
+        copyUrlBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             copyUrlBtn.style.backgroundColor = "rgba(0, 180, 204, 0.16)";
             copyUrlBtn.style.borderColor = "rgba(56, 189, 248, 0.42)";
             copyUrlBtn.style.color = "#38bdf8";
@@ -5892,12 +5912,14 @@ function openBookmarkModal(
         qrBtn.appendChild(qrIcon);
         qrBtn.appendChild(qrText);
 
-        qrBtn.addEventListener("mouseenter", () => {
+        qrBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             qrBtn.style.backgroundColor = "rgba(0, 180, 204, 0.28)";
             qrBtn.style.borderColor = "rgba(56, 189, 248, 0.75)";
             qrBtn.style.color = "#bae6fd";
         });
-        qrBtn.addEventListener("mouseleave", () => {
+        qrBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             qrBtn.style.backgroundColor = "rgba(0, 180, 204, 0.16)";
             qrBtn.style.borderColor = "rgba(56, 189, 248, 0.42)";
             qrBtn.style.color = "#38bdf8";
@@ -6019,13 +6041,14 @@ const noticeTitleText = document.createElement("span");
             };
 
             if (noticeHelpBtn) {
-                noticeHelpBtn.addEventListener("mouseenter", () => {
-                    if (!noticeHelpBtn) return;
+                noticeHelpBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+                    if (ev.pointerType !== "mouse" || !noticeHelpBtn) return;
                     noticeHelpBtn.style.backgroundColor = "rgba(245, 158, 11, 0.30)";
                     noticeHelpBtn.style.border = "1px solid rgba(251, 191, 36, 0.85)";
                     noticeHelpBtn.style.color = "#fef3c7";
                 });
-                noticeHelpBtn.addEventListener("mouseleave", () => {
+                noticeHelpBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+                    if (ev.pointerType !== "mouse") return;
                     syncNoticeVisibility();
                 });
                 noticeHelpBtn.addEventListener("click", (ev: MouseEvent) => {
@@ -6033,6 +6056,7 @@ const noticeTitleText = document.createElement("span");
                     ev.stopPropagation();
                     isStorageNoticeDismissed = !isStorageNoticeDismissed;
                     syncNoticeVisibility();
+                    noticeHelpBtn?.blur();
                 });
             }
 
@@ -6409,13 +6433,14 @@ const noticeTitleText = document.createElement("span");
         clearAllBtn.appendChild(trashIcon);
         clearAllBtn.appendChild(clearAllText);
 
-        clearAllBtn.addEventListener("mouseenter", () => {
-            if (clearAllBtn.disabled) return;
+        clearAllBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse" || clearAllBtn.disabled) return;
             clearAllBtn.style.backgroundColor = "rgba(239, 68, 68, 0.28)";
             clearAllBtn.style.borderColor = "rgba(248, 113, 113, 0.65)";
             clearAllBtn.style.color = "#fecaca";
         });
-        clearAllBtn.addEventListener("mouseleave", () => {
+        clearAllBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             clearAllBtn.style.backgroundColor = "rgba(239, 68, 68, 0.15)";
             clearAllBtn.style.borderColor = "rgba(239, 68, 68, 0.35)";
             clearAllBtn.style.color = "#f87171";
@@ -6522,11 +6547,13 @@ const noticeTitleText = document.createElement("span");
                 cursor: "pointer",
                 transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
             });
-            cancelBtn.addEventListener("mouseenter", () => {
+            cancelBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+                if (ev.pointerType !== "mouse") return;
                 cancelBtn.style.backgroundColor = "#334155";
                 cancelBtn.style.color = "#ffffff";
             });
-            cancelBtn.addEventListener("mouseleave", () => {
+            cancelBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+                if (ev.pointerType !== "mouse") return;
                 cancelBtn.style.backgroundColor = "#1e293b";
                 cancelBtn.style.color = "#cbd5e1";
             });
@@ -6546,12 +6573,14 @@ const noticeTitleText = document.createElement("span");
                 cursor: "pointer",
                 transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
             });
-            confirmDelBtn.addEventListener("mouseenter", () => {
+            confirmDelBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+                if (ev.pointerType !== "mouse") return;
                 confirmDelBtn.style.backgroundColor = "rgba(239, 68, 68, 0.38)";
                 confirmDelBtn.style.borderColor = "#f87171";
                 confirmDelBtn.style.color = "#ffffff";
             });
-            confirmDelBtn.addEventListener("mouseleave", () => {
+            confirmDelBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+                if (ev.pointerType !== "mouse") return;
                 confirmDelBtn.style.backgroundColor = "rgba(239, 68, 68, 0.22)";
                 confirmDelBtn.style.borderColor = "rgba(248, 113, 113, 0.55)";
                 confirmDelBtn.style.color = "#fca5a5";
@@ -6721,10 +6750,12 @@ const noticeTitleText = document.createElement("span");
                     transition: "border-color 0.15s ease, background-color 0.15s ease"
                 });
 
-                row.addEventListener("mouseenter", () => {
+                row.addEventListener("pointerenter", (ev: PointerEvent) => {
+                    if (ev.pointerType !== "mouse") return;
                     row.style.borderColor = "#00b4cc";
                 });
-                row.addEventListener("mouseleave", () => {
+                row.addEventListener("pointerleave", (ev: PointerEvent) => {
+                    if (ev.pointerType !== "mouse") return;
                     row.style.borderColor = "#334155";
                 });
 
@@ -6749,6 +6780,7 @@ const noticeTitleText = document.createElement("span");
                     ev.stopPropagation();
                     const added = toggleBookmarkFromListItem(searchValue, word, numStr, data);
                     syncRowStar();
+                    rowStarBtn.blur();
                     if (listFilterType !== "weak" && !added) {
                         if (bookmarks.length === 0 && weakWords.length === 0) {
                             renderListView();
@@ -6861,12 +6893,14 @@ const noticeTitleText = document.createElement("span");
                     transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
                 });
 
-                delBtn.addEventListener("mouseenter", () => {
+                delBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+                    if (ev.pointerType !== "mouse") return;
                     delBtn.style.backgroundColor = "rgba(239, 68, 68, 0.28)";
                     delBtn.style.borderColor = "rgba(248, 113, 113, 0.65)";
                     delBtn.style.color = "#fecaca";
                 });
-                delBtn.addEventListener("mouseleave", () => {
+                delBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+                    if (ev.pointerType !== "mouse") return;
                     delBtn.style.backgroundColor = "rgba(239, 68, 68, 0.15)";
                     delBtn.style.borderColor = "rgba(239, 68, 68, 0.35)";
                     delBtn.style.color = "#f87171";
@@ -6963,6 +6997,7 @@ const noticeTitleText = document.createElement("span");
             isRedSheetMode = !isRedSheetMode;
             revealedRedSheetKeys.clear();
             syncRedSheetBtn();
+            redSheetBtn.blur();
             renderListRows();
         });
 
@@ -7170,13 +7205,15 @@ const noticeTitleText = document.createElement("span");
 
             dropdownClosers.push(closeDropdown);
 
-            triggerBtn.addEventListener("mouseenter", () => {
+            triggerBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+                if (ev.pointerType !== "mouse") return;
                 if (!isOpen) {
                     triggerBtn.style.borderColor = "#00b4cc";
                     triggerBtn.style.backgroundColor = "#0f172a";
                 }
             });
-            triggerBtn.addEventListener("mouseleave", () => {
+            triggerBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+                if (ev.pointerType !== "mouse") return;
                 if (!isOpen) {
                     triggerBtn.style.borderColor = "#475569";
                     triggerBtn.style.backgroundColor = "#1e293b";
@@ -7230,13 +7267,15 @@ const noticeTitleText = document.createElement("span");
                 itemBtn.appendChild(itemText);
                 itemBtn.appendChild(checkIcon);
 
-                itemBtn.addEventListener("mouseenter", () => {
+                itemBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+                    if (ev.pointerType !== "mouse") return;
                     if (!isSelected) {
                         itemBtn.style.backgroundColor = "#1e293b";
                         itemBtn.style.color = "#ffffff";
                     }
                 });
-                itemBtn.addEventListener("mouseleave", () => {
+                itemBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+                    if (ev.pointerType !== "mouse") return;
                     if (!isSelected) {
                         itemBtn.style.backgroundColor = "transparent";
                         itemBtn.style.color = "#e2e8f0";
@@ -7349,11 +7388,13 @@ const noticeTitleText = document.createElement("span");
         shuffleBtn.appendChild(shuffleIcon);
         shuffleBtn.appendChild(shuffleLabel);
 
-        shuffleBtn.addEventListener("mouseenter", () => {
+        shuffleBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             shuffleBtn.style.borderColor = "#00b4cc";
             shuffleBtn.style.backgroundColor = "#0f172a";
         });
-        shuffleBtn.addEventListener("mouseleave", () => {
+        shuffleBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+            if (ev.pointerType !== "mouse") return;
             shuffleBtn.style.borderColor = "#475569";
             shuffleBtn.style.backgroundColor = "#1e293b";
         });
@@ -7812,10 +7853,12 @@ const noticeTitleText = document.createElement("span");
                     flex-shrink: 0;
                     transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
                 }
-                .flashcard-audio-btn:hover {
-                    background-color: rgba(0, 180, 204, 0.24);
-                    border-color: #38bdf8;
-                    color: #e0f2fe;
+                @media (hover: hover) and (pointer: fine) {
+                    .flashcard-audio-btn:hover {
+                        background-color: rgba(0, 180, 204, 0.24);
+                        border-color: #38bdf8;
+                        color: #e0f2fe;
+                    }
                 }
                 .flashcard-audio-btn:active {
                     transform: scale(0.92);
@@ -7881,7 +7924,6 @@ const noticeTitleText = document.createElement("span");
                     border: 1px solid rgba(248, 113, 113, 0.44);
                     color: #fca5a5;
                 }
-                .flashcard-judge-btn.is-again:hover,
                 .flashcard-judge-btn.is-again.is-selected {
                     background-color: rgba(239, 68, 68, 0.28);
                     border-color: #f87171;
@@ -7893,12 +7935,25 @@ const noticeTitleText = document.createElement("span");
                     border: 1px solid rgba(52, 211, 153, 0.45);
                     color: #6ee7b7;
                 }
-                .flashcard-judge-btn.is-known:hover,
                 .flashcard-judge-btn.is-known.is-selected {
                     background-color: rgba(16, 185, 129, 0.30);
                     border-color: #34d399;
                     color: #d1fae5;
                     box-shadow: 0 0 12px rgba(16, 185, 129, 0.28);
+                }
+                @media (hover: hover) and (pointer: fine) {
+                    .flashcard-judge-btn.is-again:hover {
+                        background-color: rgba(239, 68, 68, 0.28);
+                        border-color: #f87171;
+                        color: #fee2e2;
+                        box-shadow: 0 0 12px rgba(239, 68, 68, 0.28);
+                    }
+                    .flashcard-judge-btn.is-known:hover {
+                        background-color: rgba(16, 185, 129, 0.30);
+                        border-color: #34d399;
+                        color: #d1fae5;
+                        box-shadow: 0 0 12px rgba(16, 185, 129, 0.28);
+                    }
                 }
                 /* 1周完了リザルト画面 */
                 .flashcard-result-card {
@@ -7975,9 +8030,11 @@ const noticeTitleText = document.createElement("span");
                     box-sizing: border-box;
                     transition: background-color 0.15s ease, color 0.15s ease;
                 }
-                .flashcard-result-review-toggle:hover {
-                    background-color: rgba(56, 189, 248, 0.08);
-                    color: #ffffff;
+                @media (hover: hover) and (pointer: fine) {
+                    .flashcard-result-review-toggle:hover {
+                        background-color: rgba(56, 189, 248, 0.08);
+                        color: #ffffff;
+                    }
                 }
                 .flashcard-result-review-chevron {
                     font-size: 11px;
@@ -8373,6 +8430,7 @@ const noticeTitleText = document.createElement("span");
                     toggleBookmarkFromListItem(card.searchValue, card.word, card.numStr, currentDictData);
                     syncRowStar();
                     syncFavCountBadge();
+                    starBtn.blur();
                 });
 
                 row.appendChild(mark);
@@ -9397,8 +9455,14 @@ const noticeTitleText = document.createElement("span");
             }
         };
 
-        againBtn.addEventListener("click", () => judgeCurrentCard("again"));
-        knownBtn.addEventListener("click", () => judgeCurrentCard("known"));
+        againBtn.addEventListener("click", () => {
+            againBtn.blur();
+            judgeCurrentCard("again");
+        });
+        knownBtn.addEventListener("click", () => {
+            knownBtn.blur();
+            judgeCurrentCard("known");
+        });
 
         judgeBar.appendChild(againBtn);
         judgeBar.appendChild(knownBtn);
