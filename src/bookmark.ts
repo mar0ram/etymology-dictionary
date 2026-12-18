@@ -6224,14 +6224,14 @@ const noticeTitleText = document.createElement("span");
         toolsRow.appendChild(redSheetBtn);
         bodyArea.appendChild(toolsRow);
 
-        // 3段目：絞り込みタブ（全て / 単語 / 熟語 / 間違い）＆順序タブ（新しい順 / 古い順 / A→Z）
+        // 3段目：☆｜all／word／idiom ・ テスト｜間違い ・ ソート｜新／古／A→Z を横一列で配置
         const filterSortBar = document.createElement("div");
         Object.assign(filterSortBar.style, {
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
             flexWrap: "nowrap",
-            gap: "4px",
+            gap: "clamp(4px, 1.2vw, 8px)",
             marginBottom: "clamp(8px, 2.2vw, 10px)",
             width: "100%",
             boxSizing: "border-box",
@@ -6239,16 +6239,45 @@ const noticeTitleText = document.createElement("span");
             scrollbarWidth: "none"
         });
 
+        interface PillGroupOption<T extends string> {
+            value: T;
+            label?: string;
+            iconClass?: string;
+            title?: string;
+        }
+
+        interface PillGroupTheme {
+            sliderBg: string;
+            sliderBorder: string;
+            activeText: string;
+            prefixActiveColor: string;
+            prefixInactiveColor: string;
+        }
+
         const createPillGroup = <T extends string>(
-            items: { value: T; label: string }[],
-            initialValue: T,
-            onSelect: (val: T) => void
+            prefixIconClass: string,
+            prefixIconTitle: string,
+            items: PillGroupOption<T>[],
+            initialValue: T | null,
+            onSelect: (val: T) => void,
+            theme: PillGroupTheme = {
+                sliderBg: "rgba(0, 180, 204, 0.24)",
+                sliderBorder: "rgba(56, 189, 248, 0.45)",
+                activeText: "#38bdf8",
+                prefixActiveColor: "#94a3b8",
+                prefixInactiveColor: "#64748b"
+            }
         ): {
             element: HTMLElement;
             syncSlider: (animate: boolean) => void;
-            setLabel: (val: T, newLabel: string) => void;
+            setValue: (val: T | null, animate: boolean) => void;
+            setButtonTitle: (val: T, titleText: string) => void;
         } => {
-            let currentVal: T = initialValue;
+            let currentVal: T | null = initialValue;
+            let sliderVisible = false;
+            const SLIDER_TRANSITION =
+                "transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s cubic-bezier(0.22, 1, 0.36, 1), height 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease";
+
             const group = document.createElement("div");
             Object.assign(group.style, {
                 position: "relative",
@@ -6256,7 +6285,7 @@ const noticeTitleText = document.createElement("span");
                 alignItems: "center",
                 flexWrap: "nowrap",
                 flexShrink: "0",
-                gap: "clamp(1px, 0.5vw, 3px)",
+                gap: "clamp(1px, 0.4vw, 2px)",
                 padding: "2px",
                 borderRadius: "8px",
                 backgroundColor: "#1e293b",
@@ -6271,20 +6300,68 @@ const noticeTitleText = document.createElement("span");
                 top: "0",
                 left: "0",
                 borderRadius: "6px",
-                backgroundColor: "rgba(0, 180, 204, 0.24)",
-                border: "1px solid rgba(56, 189, 248, 0.45)",
+                backgroundColor: theme.sliderBg,
+                border: `1px solid ${theme.sliderBorder}`,
                 boxSizing: "border-box",
                 pointerEvents: "none",
                 zIndex: "0",
                 opacity: "0",
-                transition:
-                    "transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s cubic-bezier(0.22, 1, 0.36, 1), height 0.26s cubic-bezier(0.22, 1, 0.36, 1)"
+                transition: SLIDER_TRANSITION
             });
             group.appendChild(slider);
 
+            const prefixWrap = document.createElement("span");
+            prefixWrap.title = prefixIconTitle;
+            prefixWrap.setAttribute("aria-hidden", "true");
+            Object.assign(prefixWrap.style, {
+                position: "relative",
+                zIndex: "1",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "0 clamp(3px, 1vw, 5px)",
+                fontSize: "clamp(9.5px, 2.5vw, 11.5px)",
+                lineHeight: "1",
+                color: currentVal !== null ? theme.prefixActiveColor : theme.prefixInactiveColor,
+                flexShrink: "0",
+                transition: "color 0.2s ease"
+            });
+            const prefixIcon = document.createElement("i");
+            prefixIcon.className = prefixIconClass;
+            prefixWrap.appendChild(prefixIcon);
+            group.appendChild(prefixWrap);
+
+            const divider = document.createElement("span");
+            divider.setAttribute("aria-hidden", "true");
+            Object.assign(divider.style, {
+                position: "relative",
+                zIndex: "1",
+                width: "1px",
+                height: "12px",
+                backgroundColor: "rgba(148, 163, 184, 0.38)",
+                margin: "0 clamp(1px, 0.4vw, 2px)",
+                flexShrink: "0"
+            });
+            group.appendChild(divider);
+
             const btnMap = new Map<T, HTMLButtonElement>();
 
+            const updateButtonStyles = (): void => {
+                prefixWrap.style.color =
+                    currentVal !== null ? theme.prefixActiveColor : theme.prefixInactiveColor;
+                btnMap.forEach((btn, val) => {
+                    const active = val === currentVal;
+                    btn.style.fontWeight = active ? "700" : "600";
+                    btn.style.color = active ? theme.activeText : "#94a3b8";
+                });
+            };
+
             const syncSlider = (animate: boolean): void => {
+                if (currentVal === null) {
+                    sliderVisible = false;
+                    slider.style.opacity = "0";
+                    return;
+                }
                 const activeBtn = btnMap.get(currentVal);
                 if (!activeBtn) return;
                 const left = activeBtn.offsetLeft;
@@ -6298,51 +6375,69 @@ const noticeTitleText = document.createElement("span");
                     return;
                 }
 
-                if (!animate) {
+                const shouldSlide = animate && sliderVisible;
+                if (!shouldSlide) {
                     slider.style.transition = "none";
                 }
                 slider.style.width = `${width}px`;
                 slider.style.height = `${height}px`;
                 slider.style.transform = `translate3d(${left}px, ${top}px, 0)`;
-                slider.style.opacity = "1";
-                if (!animate) {
+                if (!shouldSlide) {
                     void slider.offsetWidth;
-                    slider.style.transition =
-                        "transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), width 0.26s cubic-bezier(0.22, 1, 0.36, 1), height 0.26s cubic-bezier(0.22, 1, 0.36, 1)";
+                    slider.style.transition = SLIDER_TRANSITION;
                 }
+                slider.style.opacity = "1";
+                sliderVisible = true;
             };
 
-            const updateButtonStyles = (): void => {
-                btnMap.forEach((btn, val) => {
-                    const active = val === currentVal;
-                    btn.style.fontWeight = active ? "700" : "600";
-                    btn.style.color = active ? "#38bdf8" : "#94a3b8";
-                });
+            const setValue = (val: T | null, animate: boolean): void => {
+                currentVal = val;
+                updateButtonStyles();
+                syncSlider(animate);
             };
 
             items.forEach(opt => {
                 const active = opt.value === currentVal;
                 const btn = document.createElement("button");
                 btn.type = "button";
-                btn.textContent = opt.label;
+                if (opt.title) {
+                    btn.title = opt.title;
+                    btn.setAttribute("aria-label", opt.title);
+                }
+                if (opt.iconClass) {
+                    const iconEl = document.createElement("i");
+                    iconEl.className = opt.iconClass;
+                    iconEl.style.pointerEvents = "none";
+                    btn.appendChild(iconEl);
+                } else {
+                    btn.textContent = opt.label || "";
+                }
                 Object.assign(btn.style, {
                     position: "relative",
                     zIndex: "1",
-                    padding: "4px clamp(4px, 1.4vw, 9px)",
-                    fontSize: "clamp(9.5px, 2.55vw, 11.5px)",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: opt.iconClass
+                        ? "4px clamp(6px, 1.8vw, 9px)"
+                        : "4px clamp(4px, 1.3vw, 8px)",
+                    fontSize: opt.iconClass
+                        ? "clamp(10.5px, 2.7vw, 12px)"
+                        : "clamp(9.5px, 2.55vw, 11.5px)",
                     fontWeight: active ? "700" : "600",
                     lineHeight: "1.2",
                     whiteSpace: "nowrap",
                     borderRadius: "6px",
                     border: "none",
                     backgroundColor: "transparent",
-                    color: active ? "#38bdf8" : "#94a3b8",
+                    color: active ? theme.activeText : "#94a3b8",
                     cursor: "pointer",
                     transition: "color 0.2s ease"
                 });
                 btn.addEventListener("click", (ev: MouseEvent) => {
                     ev.preventDefault();
                     ev.stopPropagation();
+                    btn.blur();
                     if (opt.value === currentVal) return;
                     currentVal = opt.value;
                     updateButtonStyles();
@@ -6353,44 +6448,98 @@ const noticeTitleText = document.createElement("span");
                 group.appendChild(btn);
             });
 
-            const setLabel = (val: T, newLabel: string): void => {
+            const setButtonTitle = (val: T, titleText: string): void => {
                 const btn = btnMap.get(val);
-                if (!btn || btn.textContent === newLabel) return;
-                btn.textContent = newLabel;
-                syncSlider(false);
+                if (!btn) return;
+                btn.title = titleText;
+                btn.setAttribute("aria-label", titleText);
             };
 
-            return { element: group, syncSlider, setLabel };
+            return { element: group, syncSlider, setValue, setButtonTitle };
         };
 
-        const filterGroupObj = createPillGroup<"all" | "word" | "idiom" | "weak">(
+        const bookmarkFilterGroupObj = createPillGroup<"all" | "word" | "idiom">(
+            "fa-solid fa-star",
+            "保存単語",
             [
-                { value: "all", label: "全て" },
-                { value: "word", label: "単語" },
-                { value: "idiom", label: "熟語" },
-                { value: "weak", label: weakWords.length > 0 ? `間違い(${weakWords.length})` : "間違い" }
+                { value: "all", label: "all", title: "全て" },
+                { value: "word", label: "word", title: "単語" },
+                { value: "idiom", label: "idiom", title: "熟語" }
             ],
-            listFilterType,
+            listFilterType === "weak" ? null : listFilterType,
             val => {
                 listFilterType = val;
+                weakFilterGroupObj.setValue(null, false);
                 renderListRows();
+            },
+            {
+                sliderBg: "rgba(0, 180, 204, 0.24)",
+                sliderBorder: "rgba(56, 189, 248, 0.45)",
+                activeText: "#38bdf8",
+                prefixActiveColor: "#fbbf24",
+                prefixInactiveColor: "#64748b"
+            }
+        );
+
+        const weakFilterGroupObj = createPillGroup<"weak">(
+            "fa-solid fa-clone",
+            "フラッシュカードテスト",
+            [
+                {
+                    value: "weak",
+                    iconClass: "fa-solid fa-circle-xmark",
+                    title: weakWords.length > 0 ? `間違い (${weakWords.length}件)` : "間違い"
+                }
+            ],
+            listFilterType === "weak" ? "weak" : null,
+            () => {
+                listFilterType = "weak";
+                bookmarkFilterGroupObj.setValue(null, false);
+                renderListRows();
+            },
+            {
+                sliderBg: "rgba(239, 68, 68, 0.24)",
+                sliderBorder: "rgba(248, 113, 113, 0.55)",
+                activeText: "#fca5a5",
+                prefixActiveColor: "#fca5a5",
+                prefixInactiveColor: "#64748b"
             }
         );
 
         const sortGroupObj = createPillGroup<"newest" | "oldest" | "alpha">(
+            "fa-solid fa-sort",
+            "並び替え",
             [
-                { value: "newest", label: "新しい順" },
-                { value: "oldest", label: "古い順" },
-                { value: "alpha", label: "A→Z" }
+                { value: "newest", label: "新", title: "新しい順" },
+                { value: "oldest", label: "古", title: "古い順" },
+                { value: "alpha", label: "A→Z", title: "アルファベット順" }
             ],
             listSortOrder,
             val => {
                 listSortOrder = val;
                 renderListRows();
+            },
+            {
+                sliderBg: "rgba(0, 180, 204, 0.24)",
+                sliderBorder: "rgba(56, 189, 248, 0.45)",
+                activeText: "#38bdf8",
+                prefixActiveColor: "#94a3b8",
+                prefixInactiveColor: "#94a3b8"
             }
         );
 
-        filterSortBar.appendChild(filterGroupObj.element);
+        const leftFilterGroupsWrap = document.createElement("div");
+        Object.assign(leftFilterGroupsWrap.style, {
+            display: "inline-flex",
+            alignItems: "center",
+            flexWrap: "nowrap",
+            gap: "clamp(4px, 1.2vw, 6px)",
+            flexShrink: "0"
+        });
+        leftFilterGroupsWrap.appendChild(bookmarkFilterGroupObj.element);
+        leftFilterGroupsWrap.appendChild(weakFilterGroupObj.element);
+
+        filterSortBar.appendChild(leftFilterGroupsWrap);
         filterSortBar.appendChild(sortGroupObj.element);
         bodyArea.appendChild(filterSortBar);
 
@@ -6626,23 +6775,24 @@ const noticeTitleText = document.createElement("span");
         bulkActionRow.appendChild(clearAllBtn);
         bodyArea.appendChild(bulkActionRow);
 
-        const syncBothPillSliders = (): void => {
-            filterGroupObj.syncSlider(false);
+        const syncAllPillSliders = (): void => {
+            bookmarkFilterGroupObj.syncSlider(false);
+            weakFilterGroupObj.syncSlider(false);
             sortGroupObj.syncSlider(false);
         };
-        syncBothPillSliders();
+        syncAllPillSliders();
         requestAnimationFrame(() => {
-            syncBothPillSliders();
-            requestAnimationFrame(syncBothPillSliders);
+            syncAllPillSliders();
+            requestAnimationFrame(syncAllPillSliders);
         });
         if (document.fonts && document.fonts.ready) {
             document.fonts.ready.then(() => {
                 if (filterSortBar.isConnected) {
-                    syncBothPillSliders();
+                    syncAllPillSliders();
                 }
             });
         }
-        syncListPillSliders = syncBothPillSliders;
+        syncListPillSliders = syncAllPillSliders;
 
         const listEl = document.createElement("div");
         Object.assign(listEl.style, {
@@ -6699,9 +6849,9 @@ const noticeTitleText = document.createElement("span");
                 countLabel.innerHTML = `保存件数: <span style="color: #38bdf8; font-weight: 700;">${bookmarks.length}</span> 件`;
             }
 
-            filterGroupObj.setLabel(
+            weakFilterGroupObj.setButtonTitle(
                 "weak",
-                weakWords.length > 0 ? `間違い(${weakWords.length})` : "間違い"
+                weakWords.length > 0 ? `間違い (${weakWords.length}件)` : "間違い"
             );
             syncClearAllBtnState();
 
@@ -6907,17 +7057,178 @@ const noticeTitleText = document.createElement("span");
                 });
 
                 delBtn.addEventListener("click", (e: MouseEvent) => {
+                    e.preventDefault();
                     e.stopPropagation();
-                    if (listFilterType === "weak") {
-                        setWeakWordState(searchValue, false, word, numStr);
-                    } else {
-                        removeBookmarkByValue(searchValue);
-                    }
-                    if (bookmarks.length === 0 && weakWords.length === 0) {
-                        renderListView();
-                    } else {
-                        renderListRows();
-                    }
+                    delBtn.blur();
+
+                    const existingConfirm = document.getElementById("bookmark-item-delete-confirm-overlay");
+                    if (existingConfirm) existingConfirm.remove();
+
+                    const confirmOverlay = document.createElement("div");
+                    confirmOverlay.id = "bookmark-item-delete-confirm-overlay";
+                    Object.assign(confirmOverlay.style, {
+                        position: "fixed",
+                        inset: "0",
+                        backgroundColor: "rgba(2, 6, 23, 0.72)",
+                        backdropFilter: "blur(3px)",
+                        zIndex: "10001",
+                        display: "flex",
+                        justifyContent: "center",
+                        alignItems: "center",
+                        padding: "16px",
+                        boxSizing: "border-box"
+                    });
+                    confirmOverlay.style.setProperty("-webkit-backdrop-filter", "blur(3px)");
+
+                    const confirmBox = document.createElement("div");
+                    Object.assign(confirmBox.style, {
+                        width: "100%",
+                        maxWidth: "340px",
+                        backgroundColor: "#0f172a",
+                        border: "1px solid #334155",
+                        borderRadius: "12px",
+                        boxShadow: "0 16px 36px rgba(0, 0, 0, 0.7)",
+                        padding: "clamp(16px, 4.5vw, 22px)",
+                        boxSizing: "border-box",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "12px",
+                        textAlign: "center",
+                        color: "#f8fafc"
+                    });
+
+                    const titleRow = document.createElement("div");
+                    Object.assign(titleRow.style, {
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                        gap: "8px",
+                        fontSize: "clamp(15px, 4.2vw, 17px)",
+                        fontWeight: "700",
+                        color: "#f87171"
+                    });
+
+                    const warnIcon = document.createElement("i");
+                    warnIcon.className = "fa-solid fa-triangle-exclamation";
+                    const titleText = document.createElement("span");
+                    titleText.textContent = "削除の確認";
+                    titleRow.appendChild(warnIcon);
+                    titleRow.appendChild(titleText);
+
+                    const descText = document.createElement("div");
+                    Object.assign(descText.style, {
+                        fontSize: "clamp(12px, 3.4vw, 13.5px)",
+                        lineHeight: "1.6",
+                        color: "#cbd5e1",
+                        wordBreak: "break-word"
+                    });
+
+                    const targetWordSpan = document.createElement("span");
+                    targetWordSpan.textContent = word;
+                    Object.assign(targetWordSpan.style, {
+                        color: listFilterType === "weak" ? "#fca5a5" : "#38bdf8",
+                        fontWeight: "700"
+                    });
+                    descText.appendChild(targetWordSpan);
+                    descText.appendChild(document.createTextNode(" を削除しますか？"));
+
+                    const btnRow = document.createElement("div");
+                    Object.assign(btnRow.style, {
+                        display: "flex",
+                        gap: "10px",
+                        marginTop: "6px"
+                    });
+
+                    const cancelBtn = document.createElement("button");
+                    cancelBtn.type = "button";
+                    cancelBtn.textContent = "キャンセル";
+                    Object.assign(cancelBtn.style, {
+                        flex: "1 1 0",
+                        padding: "9px 12px",
+                        fontSize: "clamp(12px, 3.4vw, 13px)",
+                        fontWeight: "600",
+                        backgroundColor: "#1e293b",
+                        color: "#cbd5e1",
+                        border: "1px solid #475569",
+                        borderRadius: "8px",
+                        cursor: "pointer",
+                        transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+                    });
+                    cancelBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+                        if (ev.pointerType !== "mouse") return;
+                        cancelBtn.style.backgroundColor = "#334155";
+                        cancelBtn.style.color = "#ffffff";
+                    });
+                    cancelBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+                        if (ev.pointerType !== "mouse") return;
+                        cancelBtn.style.backgroundColor = "#1e293b";
+                        cancelBtn.style.color = "#cbd5e1";
+                    });
+
+                    const confirmDelBtn = document.createElement("button");
+                    confirmDelBtn.type = "button";
+                    confirmDelBtn.textContent = "削除する";
+                    Object.assign(confirmDelBtn.style, {
+                        flex: "1 1 0",
+                        padding: "9px 12px",
+                        fontSize: "clamp(12px, 3.4vw, 13px)",
+                        fontWeight: "700",
+                        backgroundColor: "rgba(239, 68, 68, 0.22)",
+                        color: "#fca5a5",
+                        border: "1px solid rgba(248, 113, 113, 0.55)",
+                        borderRadius: "8px",
+                        cursor: "pointer",
+                        transition: "background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease"
+                    });
+                    confirmDelBtn.addEventListener("pointerenter", (ev: PointerEvent) => {
+                        if (ev.pointerType !== "mouse") return;
+                        confirmDelBtn.style.backgroundColor = "rgba(239, 68, 68, 0.38)";
+                        confirmDelBtn.style.borderColor = "#f87171";
+                        confirmDelBtn.style.color = "#ffffff";
+                    });
+                    confirmDelBtn.addEventListener("pointerleave", (ev: PointerEvent) => {
+                        if (ev.pointerType !== "mouse") return;
+                        confirmDelBtn.style.backgroundColor = "rgba(239, 68, 68, 0.22)";
+                        confirmDelBtn.style.borderColor = "rgba(248, 113, 113, 0.55)";
+                        confirmDelBtn.style.color = "#fca5a5";
+                    });
+
+                    cancelBtn.addEventListener("click", (ev: MouseEvent) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        confirmOverlay.remove();
+                    });
+
+                    confirmOverlay.addEventListener("click", (ev: MouseEvent) => {
+                        ev.stopPropagation();
+                        if (ev.target === confirmOverlay) {
+                            confirmOverlay.remove();
+                        }
+                    });
+
+                    confirmDelBtn.addEventListener("click", (ev: MouseEvent) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        confirmOverlay.remove();
+                        if (listFilterType === "weak") {
+                            setWeakWordState(searchValue, false, word, numStr);
+                        } else {
+                            removeBookmarkByValue(searchValue);
+                        }
+                        if (bookmarks.length === 0 && weakWords.length === 0) {
+                            renderListView();
+                        } else {
+                            renderListRows();
+                        }
+                    });
+
+                    btnRow.appendChild(cancelBtn);
+                    btnRow.appendChild(confirmDelBtn);
+                    confirmBox.appendChild(titleRow);
+                    confirmBox.appendChild(descText);
+                    confirmBox.appendChild(btnRow);
+                    confirmOverlay.appendChild(confirmBox);
+                    overlay.appendChild(confirmOverlay);
                 });
 
                 row.addEventListener("click", () => {
@@ -6932,7 +7243,48 @@ const noticeTitleText = document.createElement("span");
             });
         };
 
+        let cancelPendingSearchFocus: (() => void) | null = null;
+
+        const focusSearchAfterExpand = (): void => {
+            if (cancelPendingSearchFocus) {
+                cancelPendingSearchFocus();
+                cancelPendingSearchFocus = null;
+            }
+
+            let done = false;
+            const finish = (): void => {
+                if (done) return;
+                done = true;
+                expandSearchBox.removeEventListener("transitionend", onWidthTransitionEnd);
+                clearTimeout(fallbackTimer);
+                cancelPendingSearchFocus = null;
+                if (isSearchExpanded && quickSearchInput.isConnected) {
+                    quickSearchInput.focus({ preventScroll: true });
+                }
+            };
+
+            const onWidthTransitionEnd = (ev: TransitionEvent): void => {
+                if (ev.target === expandSearchBox && ev.propertyName === "width") {
+                    finish();
+                }
+            };
+
+            const fallbackTimer = setTimeout(finish, 420);
+            expandSearchBox.addEventListener("transitionend", onWidthTransitionEnd);
+
+            cancelPendingSearchFocus = () => {
+                if (done) return;
+                done = true;
+                expandSearchBox.removeEventListener("transitionend", onWidthTransitionEnd);
+                clearTimeout(fallbackTimer);
+                cancelPendingSearchFocus = null;
+            };
+        };
+
         const commitAndCollapseSearch = (): void => {
+            if (cancelPendingSearchFocus) {
+                cancelPendingSearchFocus();
+            }
             listSearchQuery = quickSearchInput.value.trim();
             quickSearchInput.value = listSearchQuery;
             isSearchExpanded = false;
@@ -6956,14 +7308,10 @@ const noticeTitleText = document.createElement("span");
                 renderListRows();
                 return;
             }
-            // 丸い虫眼鏡ボタン押下：右へグイーンと伸ばして検索窓を展開
+            // 丸い虫眼鏡ボタン押下：右へグイーンと完全に伸ばし切ってから検索窓をフォーカス
             isSearchExpanded = true;
             syncSearchBarUi();
-            setTimeout(() => {
-                if (isSearchExpanded && quickSearchInput.isConnected) {
-                    quickSearchInput.focus();
-                }
-            }, 60);
+            focusSearchAfterExpand();
         });
 
         searchSubmitBtn.addEventListener("click", (ev: MouseEvent) => {
@@ -6985,6 +7333,9 @@ const noticeTitleText = document.createElement("span");
             } else if (ev.key === "Escape") {
                 ev.preventDefault();
                 ev.stopPropagation();
+                if (cancelPendingSearchFocus) {
+                    cancelPendingSearchFocus();
+                }
                 isSearchExpanded = false;
                 quickSearchInput.blur();
                 syncSearchBarUi();
